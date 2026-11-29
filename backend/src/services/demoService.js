@@ -84,8 +84,9 @@ export function createDemoService({ store, trackingService, demo = {}, logger = 
     if (drivers) return drivers;
     const profiles = await store.listProfilesByEmails(cfg.emails);
     const rows = profiles.length ? await store.listDriversByProfileIds(profiles.map((p) => p.id)) : [];
-    drivers = rows.map((d) => ({ id: d.id, profile_id: d.profile_id, name: profiles.find((p) => p.id === d.profile_id)?.full_name }));
-    return drivers;
+    const list = rows.map((d) => ({ id: d.id, profile_id: d.profile_id, name: profiles.find((p) => p.id === d.profile_id)?.full_name }));
+    if (list.length) drivers = list; // never cache "none yet": the demo accounts may be seeded later
+    return list;
   }
 
   async function move(driverId, ride, point) {

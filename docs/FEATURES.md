@@ -9,6 +9,16 @@
 | Shared trip | `/share/<token>` | What a trusted contact sees from a share link |
 | Log in / Sign up | `/login`, `/signup` | Email or Google; new Google users choose a role once on `/onboarding` |
 
+## Delta Prime (premium shared commutes)
+
+For senior professionals living in premium residences: one premium car from home to the office, shared with **at most two** other verified members going the same way.
+
+- **Apply** (Prime tab): title, seniority, company, industry, home hub, interests, and consent to show name, title and company to co-riders (never phone or email). Senior roles are auto-approved when `PRIME_AUTO_APPROVE=on`; otherwise an admin reviews in **Admin → Prime**.
+- **Match**: choose hub, office and departure. Rides from the same hub within ±20 min whose drop-offs are on the way (small detour, same direction) are ranked by time fit, detour and like-mindedness (same industry, shared interests), with the reasons shown.
+- **Price**: one seat ≈ 1.2× the regular fare for your route (vs 2.5× for a private premium car); the chauffeur earns every seat. Locked when you book.
+- **Ride**: a premium driver is assigned 10 min before departure → arrives at the hub → everyone boards → drop-offs in route order, live on the map. Premium drivers get a Prime card in their cockpit with each step.
+- **Why it isn't just a feature**: the whole Prime fleet is premium and operates only where premium members live; members are verified so co-riders are predictable.
+
 ## Rider app
 
 | Tab | Path | What's there |

@@ -52,6 +52,15 @@ export function loadConfig(env = process.env) {
     },
     support: { triageAfterSeconds: num(env.SUPPORT_TRIAGE_SECONDS, 60) },
 
+    // Delta Prime (premium shared commutes). PRIME_AUTO_APPROVE=on approves senior roles instantly (demos).
+    prime: {
+      autoApprove: env.PRIME_AUTO_APPROVE === 'on',
+      seatMultiplier: num(env.PRIME_SEAT_MULTIPLIER, 1.2),
+      soloMultiplier: num(env.PRIME_SOLO_MULTIPLIER, 2.5),
+      windowMin: num(env.PRIME_WINDOW_MIN, 20),
+      ...(env.PRIME_AUTOPILOT_EMAILS ? { autopilotEmails: env.PRIME_AUTOPILOT_EMAILS.split(',').map((s) => s.trim()).filter(Boolean) } : {}),
+    },
+
     // Demo autopilot drivers for live demos (see services/demoService.js). Off unless DEMO_AUTOPILOT=on.
     demo: {
       enabled: env.DEMO_AUTOPILOT === 'on',

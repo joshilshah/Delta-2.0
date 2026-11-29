@@ -8,6 +8,7 @@ export function createDriverService({ store, dispatchService, staleSeconds, trac
     vehicle_registration: d.vehicle_registration,
     is_online: d.is_online,
     is_verified: Boolean(d.is_verified), // always false in Phase 1
+    tier: d.tier ?? 'standard', // 'premium' drivers also run Delta Prime trips
     location: d.location ?? null,
     location_is_fresh: d.location
       ? Date.now() - new Date(d.location.updated_at).getTime() < staleSeconds * 1000

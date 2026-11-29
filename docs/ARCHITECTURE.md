@@ -87,6 +87,11 @@ A database trigger rejects any other transition. "Arrived" is a timestamp inside
 | `ride_log` (view) | Readable report of every booking | 5 |
 | `app_admins` | Accounts allowed into `/admin` (no browser access) | 6 |
 | `app_settings` | Live switches set from the admin dashboard, e.g. `demo_autopilot` (no browser access) | 6 |
+| `prime_hubs` | Premium residences that act as shared Prime pickup points | 8 |
+| `prime_members` | Prime membership applications: title, seniority, company, industry, home hub, interests, review status | 8 |
+| `prime_trips` | One premium car leaving a hub at a set time (max 3 seats), with its driver and status | 8 |
+| `prime_bookings` | A member's seat and drop-off on a Prime trip (one live seat per member) | 8 |
+| `drivers.tier` | `standard` or `premium` (premium drivers run Prime trips) | 8 |
 
 ## API
 
@@ -121,6 +126,8 @@ All routes are under `/api` and need a Supabase sign-in token, except the `publi
 | POST | `/drivers/location` | driver | Share location |
 | GET | `/drivers/offers`, `/drivers/earnings` | driver | Pending requests, earnings |
 | POST | `/offers/:id/accept`, `/reject` | driver | Respond to a request |
+
+**Delta Prime** (`/api/prime/*`): `GET hubs`, `GET|POST membership` (apply / edit), `POST search` (matches + price), `POST bookings` (join a ride, or start a new one), `DELETE bookings/:id`, `GET ride` (your live Prime ride), `GET history`; premium drivers: `GET driver/trip`, `POST driver/trips/:id/action` (`arrive` / `start` / `drop` / `complete`). Admin: `GET admin/prime/members?status=…`, `POST admin/prime/members/:id/review`, `GET admin/prime/trips`.
 
 **Admin** (`/api/admin/*`, only for accounts in `app_admins`; checked on every request): `GET overview`, `GET rides?filter=live|completed|cancelled|all`, `POST rides/:id/action` (`cancel` / `complete`), `GET drivers`, `POST drivers/:id/offline`, `GET users`, `GET support/tickets?filter=…`, `GET support/tickets/:id`, `POST support/tickets/:id/respond`, `GET settings`, `PUT settings/autopilot`.
 

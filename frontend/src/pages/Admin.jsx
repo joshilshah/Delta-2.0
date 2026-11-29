@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Link, Navigate, useLocation } from 'react-router-dom';
 import {
-  Activity, ArrowLeft, Bot, Car, CircleDollarSign, Inbox, LayoutDashboard, LifeBuoy, LogOut, Radio, Search, ShieldCheck,
+  Activity, ArrowLeft, Bot, Car, CircleDollarSign, Crown, Inbox, LayoutDashboard, LifeBuoy, LogOut, Radio, Search, ShieldCheck,
   Users, UserRound,
 } from 'lucide-react';
 import { Logo } from '../components/Layout.jsx';
@@ -18,6 +18,7 @@ const TABS = [
   ['rides', 'Rides', Car],
   ['drivers', 'Drivers', Radio],
   ['support', 'Support', LifeBuoy],
+  ['prime', 'Prime', Crown],
   ['users', 'Users', Users],
 ];
 const short = (a = '') => a.split(',').slice(0, 2).join(',');
@@ -295,6 +296,83 @@ function TicketList({ filter, onOpen: setOpen }) {
   );
 }
 
+const SENIORITY_LABEL = { cxo: 'CXO', founder: 'Founder', vp: 'VP', director: 'Director', senior_manager: 'Senior manager', other: 'Other' };
+
+function PrimeMembers({ filter }) {
+  const { toast } = useToast();
+  const [busy, setBusy] = useState(null);
+  const { data, error, loading, refresh } = useLive(() => api.admin.primeMembers(filter).then((r) => r.members), { intervalMs: 15000 });
+  async function review(m, decision) {
+    const note = decision === 'reject' ? window.prompt('Reason (shown to the applicant, optional):') ?? '' : '';
+    setBusy(m.user_id);
+    try { await api.admin.primeReview(m.user_id, decision, note.trim() || undefined); toast({ tone: 'success', title: `${m.name} ${decision === 'approve' ? 'approved' : 'rejected'}` }); refresh(); }
+    catch (e) { toast({ tone: 'warn', title: 'Couldn’t save', body: e.message }); } finally { setBusy(null); }
+  }
+  if (loading) return <SkeletonCard lines={4} />;
+  if (error && !data) return <Alert>{error.message}</Alert>;
+  if (!data.length) return <EmptyState icon={Crown} title={filter === 'pending' ? 'No applications waiting' : 'Nobody here yet'}>Delta Prime applications appear here.</EmptyState>;
+  return (
+    <ul className="space-y-3">
+      {data.map((m) => (
+        <li key={m.user_id} className="rounded-3xl bg-surface p-4 ring-1 ring-line">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="font-semibold">{m.name} <span className="font-normal text-muted">· {m.designation}, {m.company}</span></p>
+              <p className="text-xs text-muted">{SENIORITY_LABEL[m.seniority]} · {m.industry} · home: {m.home_hub ?? '—'} · applied {timeAgo(m.applied_at)}</p>
+              <p className="mt-1 text-xs text-muted">{m.email} · <span className="mono">{m.phone}</span>{m.linkedin_url && <> · <a className="text-accent hover:underline" href={m.linkedin_url} target="_blank" rel="noreferrer">LinkedIn</a></>}</p>
+              {m.interests?.length > 0 && <p className="mt-1 text-xs">Interests: {m.interests.join(', ')}</p>}
+              {m.review_note && <p className="mt-1 text-xs text-muted">Note: {m.review_note}</p>}
+            </div>
+            <span className="chip capitalize">{m.status}</span>
+          </div>
+          {m.status !== 'approved' && (
+            <div className="mt-3 flex gap-2 border-t border-line pt-3">
+              <button className="btn-primary !px-4 !py-2 text-sm" disabled={busy === m.user_id} onClick={() => review(m, 'approve')}>Approve</button>
+              {m.status === 'pending' && <button className="btn-danger !px-4 !py-2 text-sm" disabled={busy === m.user_id} onClick={() => review(m, 'reject')}>Reject</button>}
+            </div>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function PrimeTrips() {
+  const { data, error, loading } = useLive(() => api.admin.primeTrips().then((r) => r.trips), { intervalMs: 10000 });
+  if (loading) return <SkeletonCard lines={4} />;
+  if (error && !data) return <Alert>{error.message}</Alert>;
+  if (!data.length) return <EmptyState icon={Car} title="No Prime rides yet">Prime rides appear here as members book them.</EmptyState>;
+  return (
+    <ul className="divide-y divide-line overflow-hidden rounded-3xl bg-surface ring-1 ring-line">
+      {data.map((t) => (
+        <li key={t.id} className="flex flex-wrap items-center gap-3 px-4 py-3 text-sm">
+          <span className="min-w-0 flex-1"><span className="font-medium">{t.hub}</span> · {clock(t.departure_at)}{t.is_demo && <span className="chip ml-2 !py-0.5">sample</span>}</span>
+          <span className="text-xs text-muted">{t.seats_taken}/{t.seats_total} seats · {inr(t.revenue)}</span>
+          <span className="chip capitalize">{t.status.replace('_', ' ')}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function PrimeTab() {
+  const [filter, setFilter] = useState('pending');
+  return (
+    <div className="space-y-8">
+      <section className="space-y-4">
+        <h2 className="text-lg font-semibold">Membership applications</h2>
+        <Segmented label="Application filter" value={filter} onChange={setFilter}
+          options={[['pending', 'Waiting'], ['approved', 'Approved'], ['rejected', 'Rejected'], ['all', 'All']]} />
+        <PrimeMembers key={filter} filter={filter} />
+      </section>
+      <section className="space-y-4">
+        <h2 className="text-lg font-semibold">Prime rides</h2>
+        <PrimeTrips />
+      </section>
+    </div>
+  );
+}
+
 function UsersTab() {
   const [q, setQ] = useState('');
   const { data, error, loading } = useLive(() => api.admin.users().then((r) => r.users), { intervalMs: 30000 });
@@ -343,7 +421,7 @@ export default function Admin() {
       </div>
     );
   }
-  const Tab = { overview: Overview, rides: Rides, drivers: Drivers, support: Support, users: UsersTab }[tab];
+  const Tab = { overview: Overview, rides: Rides, drivers: Drivers, support: Support, prime: PrimeTab, users: UsersTab }[tab];
   return (
     <div className="min-h-screen bg-canvas">
       <header className="sticky top-0 z-40 border-b border-line bg-canvas/85 backdrop-blur-xl">

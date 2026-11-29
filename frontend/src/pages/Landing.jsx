@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowRight, Pause, Play } from 'lucide-react';
+import { ArrowRight, Crown, Pause, Play } from 'lucide-react';
 import LiveMap from '../components/LiveMap.jsx';
 import SlideToConfirm from '../components/SlideToConfirm.jsx';
 import { useMediaQuery } from '../components/CanvasLayout.jsx';
@@ -8,6 +8,7 @@ import { ContactCard, FareTicket } from '../components/RideParts.jsx';
 import { useCountUp } from '../components/ui.jsx';
 import SiteFooter from '../components/SiteFooter.jsx';
 import PublicHeader from '../components/PublicHeader.jsx';
+import PrimeShowcase from '../components/PrimeShowcase.jsx';
 import { useScrollToHash } from '../hooks/useScrollToHash.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { getPublicPricing } from '../services/api.js';
@@ -191,7 +192,7 @@ function Story({ pricing }) {
   );
 }
 
-const TICKER = ['Nearest driver first', 'Itemised fares', 'Live driver on the map', 'Slide-to-confirm for drivers', 'Recent places in one tap', 'Night cockpit', 'Share your trip', 'Tap the map to book'];
+const TICKER = ['Delta Prime: max 3 leaders per premium car', 'Matched by route, time and interests', 'Verified members only', 'Nearest driver first', 'Itemised fares', 'Live driver on the map', 'Slide-to-confirm for drivers', 'Recent places in one tap', 'Night cockpit', 'Share your trip', 'Tap the map to book'];
 
 export default function Landing() {
   const { me } = useAuth();
@@ -219,6 +220,8 @@ export default function Landing() {
     return () => clearTimeout(t);
   }, [idx, playing]);
   const home = me ? (me.profile.needs_onboarding ? '/onboarding' : `/${me.user.role}/dashboard`) : null;
+  // Apply for Prime: riders go straight to Prime; everyone else signs up as a rider first.
+  const primeTo = me?.user?.role === 'passenger' && !me.profile.needs_onboarding ? '/passenger/prime' : '/signup?role=passenger';
   const place = PLACES[idx];
   const pick = (i) => { setIdx(i); setPlaying(false); };
 
@@ -239,21 +242,18 @@ export default function Landing() {
 
           <div className="grid items-end gap-12 pb-16 pt-10 sm:pb-20 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] 2xl:grid-cols-[minmax(0,0.9fr)_minmax(0,1fr)] lg:pb-24 lg:pt-16">
             <div ref={textRef} className="animate-rise">
-              <p className="chip"><span className="h-2 w-2 animate-pulse rounded-full bg-volt" /> Live in Bengaluru · demo</p>
+              <a href="#prime" className="chip transition hover:!text-white"><Crown className="h-3.5 w-3.5 text-[#f2d58a]" aria-hidden /> New: Delta Prime for Bengaluru’s leaders <ArrowRight className="h-3.5 w-3.5" aria-hidden /></a>
               <h1 className="mt-6 text-[44px] font-semibold leading-[0.98] sm:text-[72px] xl:text-[88px] 2xl:text-[96px]">
-                The shortest distance between you and{' '}
-                <span className="relative inline-block min-w-[3ch] align-bottom" aria-live="polite">
-                  <span key={place.word} className="serif inline-block animate-rise text-volt">{place.word}.</span>
-                </span>
+                Bengaluru’s too crowded to travel <span className="serif text-volt">alone.</span>
               </h1>
-              <p className="mt-6 max-w-lg text-lg text-fg-soft">
-                Delta finds the closest driver, shows exactly how your fare is built, and keeps you posted from pickup to drop-off.
+              <p className="mt-6 max-w-xl text-lg text-fg-soft">
+                <b className="text-white">Delta Prime</b> puts up to three verified leaders in one premium car from home to the office, matched by route, time and interests, for about the price of a regular cab. Everyday rides too, with itemised fares and live tracking.
               </p>
 
               {/* Try a destination: drives the map and the ticket. Hidden on phones, where it crowds the hero. */}
               <div className="mt-8 hidden sm:block">
                 <div className="mb-3 flex items-center gap-3 text-xs text-muted">
-                  <span>Try a trip from MG Road</span>
+                  <span>Everyday rides: try a trip from MG Road</span>
                   <button onClick={() => setPlaying((p) => !p)} className="inline-flex items-center gap-1 rounded-full px-2 py-1 ring-1 ring-line hover:text-fg" aria-label={playing ? 'Pause the tour' : 'Play the tour'}>
                     {playing ? <Pause className="h-3 w-3" aria-hidden /> : <Play className="h-3 w-3" aria-hidden />}{playing ? 'Auto' : 'Paused'}
                   </button>
@@ -270,16 +270,16 @@ export default function Landing() {
               </div>
 
               <div className="mt-9 flex flex-wrap gap-3">
-                <Link to={home ?? '/signup?role=passenger'} className="btn-volt btn-lg">Book a ride <ArrowRight className="h-4 w-4" aria-hidden /></Link>
-                <Link to="/signup?role=driver" className="btn-outline btn-lg">Drive with Delta</Link>
+                <Link to={primeTo} className="btn-volt btn-lg"><Crown className="h-4 w-4" aria-hidden /> Apply for Delta Prime</Link>
+                <Link to={home ?? '/signup?role=passenger'} className="btn-outline btn-lg">Book a ride <ArrowRight className="h-4 w-4" aria-hidden /></Link>
               </div>
 
               {/* Quick facts: the promise in numbers */}
               <dl className="mt-12 grid max-w-2xl grid-cols-2 gap-px overflow-hidden rounded-3xl bg-white/10 ring-1 ring-white/10 sm:grid-cols-4">
                 {[
-                  [pricing ? `₹${pricing.base_fare}` : '₹40', 'base fare'],
-                  [pricing ? `₹${pricing.per_km_rate}/km` : '₹12/km', `+ ₹${pricing?.per_minute_rate ?? 2}/min, itemised`],
-                  ['30 s', 'per driver, nearest first'],
+                  ['Max 3', 'verified leaders per premium car'],
+                  ['~1.2×', 'a regular cab, per Prime seat'],
+                  ['Matched', 'by route, time and interests'],
                   ['Live', 'tracking, chat & trip sharing'],
                 ].map(([value, label]) => (
                   <div key={label} className="bg-night/70 px-4 py-3.5 backdrop-blur">
@@ -309,10 +309,13 @@ export default function Landing() {
         </div>
       </div>
 
+      {/* Delta Prime: the headline feature */}
+      <PrimeShowcase pricing={pricing} ctaTo={primeTo} />
+
       {/* How it works */}
       <section id="how-it-works" className="wrap scroll-mt-6 py-24">
         <Reveal className="mb-12 max-w-2xl">
-          <p className="text-sm text-muted">How it works</p>
+          <p className="text-sm text-muted">Everyday rides</p>
           <h2 className="mt-2 text-4xl font-semibold leading-tight sm:text-5xl">Three taps from <span className="serif text-accent">here</span> to there.</h2>
         </Reveal>
         <Reveal delay={120}><Story pricing={pricing} /></Reveal>
@@ -335,7 +338,7 @@ export default function Landing() {
         <div className="wrap grid items-center gap-10 py-24 md:grid-cols-2">
           <Reveal>
             <h2 className="text-4xl font-semibold leading-tight sm:text-5xl">Your car. Your hours. <span className="serif text-volt">Your call.</span></h2>
-            <p className="mt-4 max-w-md text-fg-soft">Go online when you want, see the fare and the pickup distance before you accept, and watch your week add up in Earnings. Demo drivers are unverified.</p>
+            <p className="mt-4 max-w-md text-fg-soft">Go online when you want, see the fare and the pickup distance before you accept, and watch your week add up in Earnings. Drive a premium car? Join the <b className="text-white">Prime fleet</b>: one commute, up to three seats paid. Demo drivers are unverified.</p>
           </Reveal>
           <Reveal delay={150} className="w-full max-w-md md:justify-self-end">
             <SlideToConfirm label="Slide to start driving" onConfirm={() => navigate('/signup?role=driver')} />

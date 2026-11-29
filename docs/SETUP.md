@@ -22,6 +22,7 @@ Everything you need to run Delta on your own machine.
    | 5 | `supabase/migrations/20250101000005_phase2.sql` | Chat, arrival, live tracking, safety, support, saved places, the `ride_log` view |
    | 6 | `supabase/migrations/20250101000006_admin.sql` | Admin accounts, live app settings (demo autopilot switch), admin ride cancel |
    | 7 | `supabase/migrations/20250101000007_ist_times.sql` | Show times in IST: dashboard sessions and the `ride_log` report |
+   | 8 | `supabase/migrations/20250101000008_prime.sql` | Delta Prime: premium driver tier, pickup hubs, memberships, shared trips and seats |
 
    **Shortcut for a brand-new project:** `supabase/setup_all.sql` contains all of the files above in order, so you can paste and run that one file instead. (It's generated from `supabase/migrations/`; edit those, not it.)
 
@@ -77,6 +78,10 @@ Copy-Item frontend\.env.example frontend\.env
 | `DEMO_PASSWORD` | no | Password for the demo accounts (default `DemoPass#2025`) |
 | `DEMO_AUTOPILOT` | no | `on` = autopilot demo drivers take rides when nobody else is available (for demos; see docs/TESTING.md). Default off. |
 | `DEMO_AUTOPILOT_EMAILS` | no | Which demo accounts drive themselves (default `driver2@…` and `driver3@demo.ridehail.test`) |
+| `PRIME_AUTO_APPROVE` | no | `on` = Delta Prime applications from CXOs, founders, VPs and directors are approved instantly (demos). Default off: an admin reviews every application. |
+| `PRIME_SEAT_MULTIPLIER`, `PRIME_SOLO_MULTIPLIER` | no | Prime seat price and private-premium comparison price, as multiples of the regular fare (defaults 1.2 and 2.5) |
+| `PRIME_WINDOW_MIN` | no | How far apart (minutes) departures can be and still match (default 20) |
+| `PRIME_AUTOPILOT_EMAILS` | no | Premium demo cars the autopilot may drive for Prime (default `driver4@…` and `driver5@demo.ridehail.test`) |
 
 If you have no Google server key, set `ROUTES_PROVIDER=mock`. Fares then use a straight-line estimate and the app labels it as such.
 

@@ -6,6 +6,7 @@ import { useAuth } from '../context/AuthContext.jsx';
 // Plain <a> for in-page sections (/#pricing) so the browser handles the scroll; <Link> for app routes.
 const COLUMNS = [
   ['Ride', [
+    ['Delta Prime', '/#prime', true],
     ['Book a ride', '/passenger/book'],
     ['How it works', '/#how-it-works', true],
     ['Fares & pricing', '/#pricing', true],

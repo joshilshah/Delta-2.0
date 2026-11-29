@@ -63,6 +63,9 @@ export function createSupabaseStore(db) {
     ...createPhase2Store(tableOps),
     markArrived: (rideId, driverId) => rpc('mark_arrived', { p_ride_id: rideId, p_driver_id: driverId }),
     adminCancelRide: (rideId) => rpc('admin_cancel_ride', { p_ride_id: rideId }),
+    primeJoinTrip: ({ tripId, userId, label, latitude, longitude, seatPrice }) => rpc('prime_join_trip', {
+      p_trip_id: tripId, p_user_id: userId, p_label: label, p_lat: latitude, p_lng: longitude, p_seat_price: seatPrice,
+    }),
 
     async ping() {
       check(await db.from('profiles').select('id').limit(1));

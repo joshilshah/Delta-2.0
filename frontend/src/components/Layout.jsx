@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, Navigate, Outlet, useLocation } from 'react-router-dom';
 import ThemeMenu from './ThemeMenu.jsx';
 import RideChat from './RideChat.jsx';
-import { ArrowRight, Clock3, LogOut, Navigation, ShieldCheck, UserRound, Wallet, WifiOff } from 'lucide-react';
+import { ArrowRight, Clock3, Crown, LogOut, Navigation, ShieldCheck, UserRound, Wallet, WifiOff } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.jsx';
 import { LiveProvider, useLiveData } from '../context/LiveContext.jsx';
 import { Alert, Avatar, FullPageSpinner } from './ui.jsx';
@@ -67,6 +67,7 @@ function useTabs() {
     : [
       { to: activeRide ? `/passenger/ride/${activeRide.id}` : '/passenger/dashboard', label: 'Ride', icon: Navigation,
         match: ['/passenger/dashboard', '/passenger/book', '/passenger/ride'], live: Boolean(activeRide) },
+      { to: '/passenger/prime', label: 'Prime', icon: Crown, match: ['/passenger/prime'] },
       { to: '/passenger/activity', label: 'Activity', icon: Clock3, match: ['/passenger/activity', '/passenger/trips'] },
       { to: '/passenger/account', label: 'Account', icon: UserRound, match: ['/passenger/account', '/passenger/support'] },
     ];

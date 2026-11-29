@@ -85,8 +85,25 @@ export const api = {
   replyTicket: (id, message) => request('POST', `/support/tickets/${id}/messages`, { message }),
   closeTicket: (id) => request('POST', `/support/tickets/${id}/close`),
 
+  // Delta Prime (premium shared commutes)
+  prime: {
+    hubs: () => request('GET', '/prime/hubs'),
+    membership: () => request('GET', '/prime/membership'),
+    apply: (body) => request('POST', '/prime/membership', body),
+    search: (body) => request('POST', '/prime/search', body),
+    book: (body) => request('POST', '/prime/bookings', body),
+    cancel: (bookingId) => request('DELETE', `/prime/bookings/${bookingId}`),
+    ride: () => request('GET', '/prime/ride'),
+    history: () => request('GET', '/prime/history'),
+    driverTrip: () => request('GET', '/prime/driver/trip'),
+    driverAction: (tripId, action, bookingId) => request('POST', `/prime/driver/trips/${tripId}/action`, { action, ...(bookingId ? { booking_id: bookingId } : {}) }),
+  },
+
   // Admin (only works for accounts in app_admins)
   admin: {
+    primeMembers: (status = 'pending') => request('GET', `/admin/prime/members?status=${status}`),
+    primeReview: (userId, decision, note) => request('POST', `/admin/prime/members/${userId}/review`, { decision, ...(note ? { note } : {}) }),
+    primeTrips: () => request('GET', '/admin/prime/trips'),
     overview: () => request('GET', '/admin/overview'),
     rides: (filter = 'live') => request('GET', `/admin/rides?filter=${filter}`),
     rideAction: (id, action) => request('POST', `/admin/rides/${id}/action`, { action }),

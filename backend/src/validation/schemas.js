@@ -83,6 +83,33 @@ export const ticketSchema = z.object({
   ride_id: z.string().uuid().nullish(),
 }).strict();
 export const ticketReplySchema = z.object({ message: z.string().trim().min(1).max(2000) }).strict();
+// ---- Delta Prime ----
+export const primeApplySchema = z.object({
+  designation: z.string().trim().min(2, 'Add your title').max(80),
+  seniority: z.enum(['cxo', 'founder', 'vp', 'director', 'senior_manager', 'other']),
+  company: z.string().trim().min(1, 'Add your company').max(80),
+  industry: z.string().trim().min(2).max(40),
+  linkedin_url: z.string().trim().regex(/^https:\/\/(www\.)?linkedin\.com\//, 'Use your linkedin.com profile link').max(200)
+    .optional().or(z.literal('').transform(() => undefined)),
+  home_hub_id: z.string().trim().min(2).max(40),
+  interests: z.array(z.string().trim().min(1).max(30)).max(8).default([]),
+  consent: z.literal(true, { message: 'Please agree to share your name, title and company with co-riders' }),
+}).strict().transform(({ consent: _consent, ...rest }) => ({ ...rest, linkedin_url: rest.linkedin_url ?? null }));
+export const primeSearchSchema = z.object({
+  hub_id: z.string().trim().min(2).max(40),
+  destination: locationSchema,
+  departure_at: z.string().datetime({ offset: true }),
+}).strict();
+export const primeBookSchema = primeSearchSchema.extend({ trip_id: z.string().uuid().nullish() }).strict();
+export const primeDriverActionSchema = z.object({
+  action: z.enum(['arrive', 'start', 'drop', 'complete']),
+  booking_id: z.string().uuid().optional(),
+}).strict().refine((v) => v.action !== 'drop' || v.booking_id, { message: 'Choose who you dropped off' });
+export const primeReviewSchema = z.object({
+  decision: z.enum(['approve', 'reject']),
+  note: z.string().trim().max(300).optional(),
+}).strict();
+
 // ---- admin ----
 export const adminRideActionSchema = z.object({ action: z.enum(['cancel', 'complete']) }).strict();
 export const adminAutopilotSchema = z.object({ enabled: z.boolean() }).strict();

@@ -1,17 +1,40 @@
 import {
   adminAutopilotSchema, adminRespondSchema, adminRideActionSchema, alertActionSchema, availabilitySchema, contactSchema, contactUpdateSchema, createRideSchema, estimateSchema,
-  historyQuerySchema, idParamSchema, locationUpdateSchema, messageSchema, onboardingSchema, parse, profileUpdateSchema,
+  historyQuerySchema, idParamSchema, locationUpdateSchema, messageSchema, onboardingSchema, parse, primeApplySchema,
+  primeBookSchema, primeDriverActionSchema, primeReviewSchema, primeSearchSchema, profileUpdateSchema,
   savedPlaceSchema, savedPlaceUpdateSchema, ticketReplySchema, ticketSchema,
 } from '../validation/schemas.js';
 import { AppError } from '../errors.js';
 
 // Controllers: validate input, call a service, shape the HTTP response. No business logic here.
 export function createControllers({
-  rideService, driverService, placesService, activityService, trackingService, safetyService, supportService, adminService, store,
+  rideService, driverService, placesService, activityService, trackingService, safetyService, supportService, adminService,
+  primeService, store,
 }) {
   const id = (req) => parse(idParamSchema, req.params).id;
 
   return {
+    // ----- Delta Prime -----
+    async primeHubs(_req, res) { res.json(await primeService.hubs()); },
+    async primeMembership(req, res) { res.json(await primeService.membership(req.user)); },
+    async primeApply(req, res) { res.json(await primeService.apply(req.user, parse(primeApplySchema, req.body))); },
+    async primeSearch(req, res) { res.json(await primeService.search(req.user, parse(primeSearchSchema, req.body))); },
+    async primeBook(req, res) { res.status(201).json(await primeService.book(req.user, parse(primeBookSchema, req.body))); },
+    async primeCancel(req, res) { res.json(await primeService.cancel(req.user, id(req))); },
+    async primeRide(req, res) { res.json(await primeService.myRide(req.user)); },
+    async primeHistory(req, res) { res.json(await primeService.history(req.user)); },
+    async primeDriverTrip(req, res) { res.json(await primeService.driverTrip(req.user)); },
+    async primeDriverAction(req, res) {
+      const { action, booking_id } = parse(primeDriverActionSchema, req.body);
+      res.json(await primeService.driverAction(req.user, id(req), action, booking_id));
+    },
+    async adminPrimeMembers(req, res) { res.json(await primeService.adminMembers(String(req.query.status ?? 'pending'))); },
+    async adminPrimeReview(req, res) {
+      const { decision, note } = parse(primeReviewSchema, req.body);
+      res.json(await primeService.adminReview(req.user, id(req), decision, note));
+    },
+    async adminPrimeTrips(_req, res) { res.json(await primeService.adminTrips()); },
+
     // ----- admin (routes are behind requireAdmin) -----
     async adminOverview(_req, res) { res.json(await adminService.overview()); },
     async adminRides(req, res) { res.json(await adminService.rides(String(req.query.filter ?? 'live'))); },

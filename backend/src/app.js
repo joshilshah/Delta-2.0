@@ -15,6 +15,7 @@ import { createSafetyService } from './services/safetyService.js';
 import { createSupportService } from './services/supportService.js';
 import { createDemoService } from './services/demoService.js';
 import { createAdminService } from './services/adminService.js';
+import { createPrimeService } from './services/primeService.js';
 
 /**
  * Wire everything together from injected dependencies (store, routeService, verifyToken),
@@ -41,8 +42,10 @@ export function createApp({
   const supportService = createSupportService({ store, triageAfterSeconds: config.support?.triageAfterSeconds ?? 60 });
   const safetyService = createSafetyService({ store, supportService });
   const adminService = createAdminService({ store, demoService, supportService });
+  const primeService = createPrimeService({ store, fareService, demoService, prime: config.prime, logger, now: demoClock });
   const controllers = createControllers({
-    rideService, driverService, placesService, activityService, trackingService, safetyService, supportService, adminService, store,
+    rideService, driverService, placesService, activityService, trackingService, safetyService, supportService, adminService,
+    primeService, store,
   });
   const auth = createAuthMiddleware({ verifyToken, store });
 
@@ -70,6 +73,7 @@ export function createApp({
         lastSweep = now;
         jobs.push(dispatchService.sweep().catch((err) => logger.error(`[housekeeping] sweep failed: ${err.message}`)));
         jobs.push(demoService.tick().catch((err) => logger.error(`[housekeeping] demo failed: ${err.message}`)));
+        jobs.push(primeService.tick().catch((err) => logger.error(`[housekeeping] prime failed: ${err.message}`)));
       }
       if (now - lastTriage >= 30_000) {
         lastTriage = now;
@@ -113,5 +117,5 @@ export function createApp({
   app.use(notFound);
   app.use(errorHandler(logger));
 
-  return { app, dispatchService, supportService, trackingService, demoService };
+  return { app, dispatchService, supportService, trackingService, demoService, primeService };
 }

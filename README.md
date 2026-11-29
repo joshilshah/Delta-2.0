@@ -14,6 +14,7 @@ Drivers go online, accept requests, navigate to the pickup, mark arrival, and tr
 
 | | |
 |---|---|
+| **Delta Prime** | Premium shared commutes for verified leaders: max 3 per premium car, matched by route, time and interests, about a regular fare per seat |
 | **Booking** | Pickup from your location, place search, tap-the-map pins, saved places (Home / Work) and recent places |
 | **Fares** | `₹40 base + ₹12/km + ₹2/min`, calculated on the server and shown line by line |
 | **Matching** | Nearest driver first within 5 km, then 10 km; each driver gets 30 s; no double-booking (enforced in the database) |

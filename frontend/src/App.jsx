@@ -12,6 +12,7 @@ const Onboarding = lazy(() => import('./pages/Onboarding.jsx'));
 const PassengerBook = lazy(() => import('./pages/passenger/Book.jsx'));
 const PassengerRide = lazy(() => import('./pages/passenger/Ride.jsx'));
 const PassengerActivity = lazy(() => import('./pages/passenger/Activity.jsx'));
+const PassengerPrime = lazy(() => import('./pages/passenger/Prime.jsx'));
 const DriverDashboard = lazy(() => import('./pages/driver/Dashboard.jsx'));
 const DriverRequests = lazy(() => import('./pages/driver/Requests.jsx'));
 const DriverRide = lazy(() => import('./pages/driver/Ride.jsx'));
@@ -48,6 +49,7 @@ export default function App() {
           <Route path="/passenger/book" element={<PassengerBook />} />
           <Route path="/passenger/ride/:id" element={<PassengerRide />} />
           <Route path="/passenger/activity" element={<PassengerActivity />} />
+          <Route path="/passenger/prime" element={<PassengerPrime />} />
           <Route path="/passenger/account" element={<Account />} />
           <Route path="/passenger/trips/:id" element={<TripDetail />} />
           <Route path="/passenger/support" element={<Support />} />

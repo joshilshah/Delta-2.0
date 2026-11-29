@@ -26,6 +26,10 @@ const DB_ERRORS = {
   ALREADY_ONBOARDED: [409, 'Your account setup is already complete.'],
   PROFILE_NOT_FOUND: [404, 'Profile not found.'],
   INVALID_ROLE: [400, 'Choose either passenger or driver.'],
+  PRIME_TRIP_NOT_FOUND: [404, 'That Prime ride no longer exists.'],
+  PRIME_TRIP_CLOSED: [409, 'That Prime ride is no longer taking riders.'],
+  PRIME_TRIP_FULL: [409, 'That Prime ride just filled up. Pick another or start your own.'],
+  PRIME_ALREADY_BOOKED: [409, 'You already have a Prime seat booked. Cancel it first to book another.'],
 };
 
 // Postgres: undefined table / column / function. PostgREST: table / column / function not in its schema cache.

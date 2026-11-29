@@ -35,8 +35,23 @@ export function createRouter({ controllers: c, auth, store }) {
   router.get('/admin/support/tickets', admin, h(c.adminTickets));
   router.get('/admin/support/tickets/:id', admin, h(c.adminTicket));
   router.post('/admin/support/tickets/:id/respond', admin, h(c.adminRespond));
+  router.get('/admin/prime/members', admin, h(c.adminPrimeMembers));
+  router.post('/admin/prime/members/:id/review', admin, h(c.adminPrimeReview));
+  router.get('/admin/prime/trips', admin, h(c.adminPrimeTrips));
   router.get('/admin/settings', admin, h(c.adminSettings));
   router.put('/admin/settings/autopilot', admin, h(c.adminSetAutopilot));
+
+  // Delta Prime: premium shared commutes (riders apply, match, book; premium drivers run the trips)
+  router.get('/prime/hubs', anyRole, h(c.primeHubs));
+  router.get('/prime/membership', passenger, h(c.primeMembership));
+  router.post('/prime/membership', passenger, h(c.primeApply));
+  router.post('/prime/search', passenger, h(c.primeSearch));
+  router.post('/prime/bookings', passenger, h(c.primeBook));
+  router.delete('/prime/bookings/:id', passenger, h(c.primeCancel));
+  router.get('/prime/ride', passenger, h(c.primeRide));
+  router.get('/prime/history', passenger, h(c.primeHistory));
+  router.get('/prime/driver/trip', driver, h(c.primeDriverTrip));
+  router.post('/prime/driver/trips/:id/action', driver, h(c.primeDriverAction));
 
   // Fare calculation (passengers)
   router.post('/fares/estimate', passenger, h(c.estimateFare));

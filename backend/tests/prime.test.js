@@ -1,0 +1,192 @@
+// Delta Prime: membership, pricing, matching, atomic seats, assignment, trip steps, privacy, demo autopilot.
+import { test, describe, before, after, beforeEach } from 'node:test';
+import assert from 'node:assert/strict';
+import { createTestDb, createUser, placeDriver } from './helpers/db.js';
+import { createPgStore } from './helpers/pgStore.js';
+import { createApp } from '../src/app.js';
+import { loadConfig } from '../src/config/index.js';
+
+const config = loadConfig({ PRIME_AUTO_APPROVE: 'on', DEMO_AUTOPILOT: 'on', DEMO_AUTOPILOT_EMAILS: 'none@x.test' });
+const quiet = { error() {}, warn() {}, log() {} };
+let db, server, base, prime, clock;
+const HUB = 'raheja-residency'; // Koramangala, 12.9279 / 77.6271
+const ITPL = { address: 'Embassy Golf Links, Domlur', latitude: 12.9563, longitude: 77.6474 };   // ~3.8 km north-east
+const ITPL_GATE = { address: 'Domlur Layout', latitude: 12.9506, longitude: 77.6433 };            // on the way there
+const HEBBAL = { address: 'Electronic City', latitude: 12.8452, longitude: 77.6602 };              // opposite direction
+const inMin = (m) => new Date(Date.now() + m * 60_000).toISOString();
+
+const call = async (method, path, user, body) => {
+  const res = await fetch(base + path, {
+    method, headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${user.id}` },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  return { status: res.status, body: await res.json() };
+};
+const application = (over = {}) => ({
+  designation: 'Chief Technology Officer', seniority: 'cxo', company: 'Finstack', industry: 'Fintech',
+  home_hub_id: HUB, interests: ['AI', 'Cricket'], consent: true, ...over,
+});
+async function member(over) {
+  const u = await createUser(db);
+  const r = await call('POST', '/api/prime/membership', u, application(over));
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  return u;
+}
+const search = (u, destination, minutes = 30) => call('POST', '/api/prime/search', u, { hub_id: HUB, destination, departure_at: inMin(minutes) });
+const book = (u, destination, minutes = 30, trip_id) => call('POST', '/api/prime/bookings', u, { hub_id: HUB, destination, departure_at: inMin(minutes), ...(trip_id ? { trip_id } : {}) });
+
+describe('Delta Prime', () => {
+  before(async () => {
+    db = await createTestDb();
+    const built = createApp({
+      config, store: createPgStore(db), logger: quiet, demoClock: () => clock, verifyToken: async (t) => ({ id: t }),
+      routeService: { async getRoute() { return { distanceKm: 8, durationMinutes: 20, source: 'test' }; } },
+    });
+    prime = built.primeService;
+    server = built.app.listen(0);
+    base = `http://127.0.0.1:${server.address().port}`;
+  });
+  after(() => server.close());
+  beforeEach(async () => {
+    clock = Date.now();
+    await db.exec('truncate public.prime_bookings, public.prime_trips cascade');
+    await db.exec(`update public.drivers set is_online = false`);
+  });
+
+  test('membership: riders only, consent required, senior roles auto-approved in demo, others reviewed', async () => {
+    const drv = await createUser(db, { role: 'driver' });
+    assert.equal((await call('POST', '/api/prime/membership', drv, application())).status, 403);
+    const u = await createUser(db);
+    assert.equal((await call('POST', '/api/prime/membership', u, application({ consent: false }))).status, 400);
+    assert.equal((await call('POST', '/api/prime/membership', u, application({ home_hub_id: 'nowhere' }))).status, 404);
+    assert.equal((await call('POST', '/api/prime/membership', u, application({ linkedin_url: 'https://evil.example/x' }))).status, 400);
+    const ok = await call('POST', '/api/prime/membership', u, application());
+    assert.equal(ok.body.member.status, 'approved');
+    const junior = await createUser(db);
+    assert.equal((await call('POST', '/api/prime/membership', junior, application({ seniority: 'senior_manager' }))).body.member.status, 'pending');
+    assert.equal((await search(junior, ITPL)).body.error.code, 'PRIME_MEMBERSHIP_REQUIRED');
+    const { rows: [m] } = await db.query('select status from public.prime_members where user_id=$1', [junior.id]);
+    assert.equal(m.status, 'pending');
+  });
+
+  test('pricing: a seat costs about a regular solo cab; a private premium car costs far more; driver earns every seat', async () => {
+    const u = await member();
+    const { quote } = (await search(u, ITPL)).body;
+    // test route: 8 km, 20 min -> regular fare 40 + 96 + 40 = 176
+    assert.deepEqual([quote.standard_fare, quote.seat_price, quote.private_premium_fare, quote.driver_earns_full_car], [176, 211, 440, 633]);
+  });
+
+  test('matching: same hub, nearby time, on-the-way drop-offs, ranked with like-minded reasons; opposite direction excluded', async () => {
+    const a = await member({ designation: 'VP Engineering', seniority: 'vp', interests: ['Cricket', 'Startups'] });
+    const created = await book(a, ITPL, 30);
+    assert.equal(created.status, 201);
+    const tripId = created.body.trip.id;
+
+    const b = await member({ interests: ['Cricket'] });
+    const found = (await search(b, ITPL_GATE, 38)).body.matches;
+    const m = found.find((x) => x.trip_id === tripId);
+    assert.ok(m, 'on-the-way trip is offered');
+    assert.equal(m.seats_left, 2);
+    assert.equal(m.co_riders[0].designation, 'VP Engineering');
+    assert.equal(m.co_riders[0].company, 'Finstack');
+    assert.equal(m.co_riders[0].phone, undefined, 'no phone numbers for co-riders');
+    assert.ok(m.reasons.some((r) => /Fintech/.test(r)), 'same industry called out');
+    assert.ok(m.reasons.some((r) => /Cricket/.test(r)), 'shared interest called out');
+
+    const c = await member();
+    assert.ok(!(await search(c, HEBBAL, 30)).body.matches.some((x) => x.trip_id === tripId), 'opposite direction is not offered');
+    assert.ok(!(await search(c, ITPL, 75)).body.matches.some((x) => x.trip_id === tripId), 'outside the time window is not offered');
+  });
+
+  test('seats: max 3, the last seat is taken atomically, one live seat per member', async () => {
+    const a = await member();
+    const tripId = (await book(a, ITPL)).body.trip.id;
+    const [b, c, d] = await Promise.all([member(), member(), member()]);
+    assert.equal((await book(b, ITPL_GATE, 30, tripId)).status, 201);
+    const race = await Promise.all([book(c, ITPL, 30, tripId), book(d, ITPL, 30, tripId)]);
+    assert.deepEqual(race.map((r) => r.status).sort(), [201, 409]);
+    assert.ok(race.some((r) => r.body.error?.code === 'PRIME_TRIP_FULL'));
+    const { rows: [n] } = await db.query(`select count(*)::int n from public.prime_bookings where trip_id=$1 and status='booked'`, [tripId]);
+    assert.equal(n.n, 3);
+    assert.equal((await book(a, ITPL_GATE, 90)).body.error.code, 'PRIME_ALREADY_BOOKED');
+  });
+
+  test('a premium driver is assigned before departure and runs the trip: arrive, start, drop each rider, complete', async () => {
+    const a = await member();
+    const b = await member();
+    const tripId = (await book(a, ITPL, 8)).body.trip.id; // leaves within the assignment lead time
+    await book(b, ITPL_GATE, 8, tripId);
+    const regular = await createUser(db, { role: 'driver' });
+    await placeDriver(db, regular.driverId, { lat: 12.93, lng: 77.628 });
+    const pro = await createUser(db, { role: 'driver', vehicle: 'Mercedes-Benz E-Class' });
+    await db.query(`update public.drivers set tier='premium' where id=$1`, [pro.driverId]);
+    await placeDriver(db, pro.driverId, { lat: 12.935, lng: 77.63 });
+    await prime.tick();
+
+    let ride = (await call('GET', '/api/prime/ride', a)).body;
+    assert.equal(ride.trip.status, 'confirmed');
+    assert.equal(ride.trip.driver.vehicle_model, 'Mercedes-Benz E-Class');
+    assert.equal(ride.trip.driver.phone, null, 'driver phone only once boarding');
+    assert.equal((await call('GET', '/api/prime/driver/trip', regular)).status, 403, 'regular drivers cannot run Prime trips');
+
+    const view = (await call('GET', '/api/prime/driver/trip', pro)).body.trip;
+    assert.equal(view.stops.length, 2);
+    assert.ok(view.stops.every((s) => s.rider.phone), 'driver sees riders’ phones once assigned');
+    assert.equal((await call('POST', `/api/prime/driver/trips/${tripId}/action`, pro, { action: 'start' })).status, 409, 'cannot start before arriving');
+    await call('POST', `/api/prime/driver/trips/${tripId}/action`, pro, { action: 'arrive' });
+    ride = (await call('GET', '/api/prime/ride', a)).body;
+    assert.equal(ride.trip.status, 'boarding');
+    assert.ok(ride.trip.driver.phone);
+    assert.equal((await call('DELETE', `/api/prime/bookings/${ride.booking.id}`, a)).status, 409, 'too late to cancel at the hub');
+
+    await call('POST', `/api/prime/driver/trips/${tripId}/action`, pro, { action: 'start' });
+    const [first, second] = (await call('GET', '/api/prime/driver/trip', pro)).body.trip.stops;
+    assert.equal(first.status, 'onboard');
+    await call('POST', `/api/prime/driver/trips/${tripId}/action`, pro, { action: 'drop', booking_id: first.booking_id });
+    assert.equal((await call('GET', '/api/prime/ride', a)).body.trip.status, 'in_progress');
+    await call('POST', `/api/prime/driver/trips/${tripId}/action`, pro, { action: 'drop', booking_id: second.booking_id });
+    ride = (await call('GET', '/api/prime/ride', b)).body;
+    assert.equal(ride.trip.status, 'completed');
+    assert.ok(ride.trip.stops.every((s) => s.status === 'dropped'));
+    assert.ok(!JSON.stringify(ride.trip.stops).includes('@'), 'co-rider emails never shared');
+  });
+
+  test('cancelling: allowed before the car arrives; the last cancellation cancels the empty trip', async () => {
+    const a = await member();
+    const r = await book(a, ITPL, 60);
+    const del = await call('DELETE', `/api/prime/bookings/${r.body.booking.id}`, a);
+    assert.equal(del.status, 200);
+    const { rows: [t] } = await db.query('select status from public.prime_trips where id=$1', [r.body.trip.id]);
+    assert.equal(t.status, 'cancelled');
+    assert.equal((await call('GET', '/api/prime/ride', a)).body.trip, null);
+  });
+
+  test('demo: searches get sample co-riders; an autopilot premium car runs a joined trip end to end', async () => {
+    const auto = await createUser(db, { role: 'driver', email: 'driver4@demo.ridehail.test', vehicle: 'BMW 5 Series (demo)' });
+    await db.query(`update public.drivers set tier='premium' where id=$1`, [auto.driverId]);
+    for (let i = 0; i < 3; i += 1) {
+      const d = await createUser(db, { email: `exec${i + 1}@demo.ridehail.test`, name: `Demo Exec${i}` });
+      await call('POST', '/api/prime/membership', d, application({ designation: `Demo Director ${i}`, seniority: 'director' }));
+    }
+    const me = await member();
+    const found = (await search(me, ITPL, 5)).body.matches;
+    assert.ok(found.length >= 1, 'sample co-riders appear');
+    assert.ok(found[0].co_riders.length >= 1);
+    // Sample rides with only demo riders never take the car.
+    await prime.tick();
+    assert.equal((await db.query(`select count(*)::int n from public.prime_trips where status='confirmed'`)).rows[0].n, 0);
+
+    const pick = [...found].filter((x) => x.seats_left > 0).sort((x, y) => new Date(x.departure_at) - new Date(y.departure_at))[0];
+    const joined = await book(me, ITPL, 5, pick.trip_id);
+    assert.equal(joined.status, 201);
+    await prime.tick();
+    let ride = (await call('GET', '/api/prime/ride', me)).body;
+    assert.equal(ride.trip.status, 'confirmed');
+    assert.equal(ride.trip.driver.vehicle_model, 'BMW 5 Series (demo)');
+    for (const step of [45_000, 16_000, 130_000]) { clock += step; await prime.tick(); }
+    ride = (await call('GET', '/api/prime/ride', me)).body;
+    assert.equal(ride.trip.status, 'completed');
+    assert.ok(ride.trip.stops.every((s) => s.status === 'dropped'));
+    assert.equal((await db.query('select is_online from public.drivers where id=$1', [auto.driverId])).rows[0].is_online, false, 'autopilot car goes off duty');
+  });
+});

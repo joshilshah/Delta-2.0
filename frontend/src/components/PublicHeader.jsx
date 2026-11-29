@@ -6,10 +6,10 @@ import ThemeMenu from './ThemeMenu.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 
 const LINKS = [
+  ['Delta Prime', '/#prime', true],
   ['Our story', '/story'],
   ['How it works', '/#how-it-works', true],
   ['Pricing', '/#pricing', true],
-  ['Drive with Delta', '/#drive', true],
 ];
 
 /**

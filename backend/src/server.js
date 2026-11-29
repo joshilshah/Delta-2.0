@@ -2,7 +2,7 @@
 // For Vercel, see api/index.js instead.
 import { buildFromEnv } from './bootstrap.js';
 
-const { config, missing, app, dispatchService, supportService, demoService } = buildFromEnv();
+const { config, missing, app, dispatchService, supportService, demoService, primeService } = buildFromEnv();
 
 if (missing.length) {
   console.error(`\nMissing required environment variables: ${missing.join(', ')}`);
@@ -29,7 +29,7 @@ setInterval(() => supportService.autoTriage().catch((err) => {
   setInterval(async () => {
     if (busy) return;
     busy = true;
-    try { await demoService.tick(); } catch (err) { console.warn(`[demo] ${err.message}`); } finally { busy = false; }
+    try { await demoService.tick(); await primeService.tick(); } catch (err) { console.warn(`[demo] ${err.message}`); } finally { busy = false; }
   }, 2000).unref();
 }
 

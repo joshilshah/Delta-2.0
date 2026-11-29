@@ -93,6 +93,23 @@ export function createPhase2Store(t) {
       where: statuses ? { status: { in: statuses } } : {}, order: ['updated_at', 'desc'], limit,
     }),
 
+    // ---- Delta Prime ----
+    listPrimeHubs: () => t.rows('prime_hubs', { where: { active: true }, order: ['name', 'asc'], limit: 100 }),
+    getPrimeMember: (userId) => first('prime_members', { where: { user_id: userId } }),
+    async savePrimeMember(userId, fields) {
+      const [row] = await t.update('prime_members', { user_id: userId }, fields);
+      return row ?? t.insert('prime_members', { user_id: userId, ...fields });
+    },
+    listPrimeMembers: (where = {}, limit = 200) => t.rows('prime_members', { where, order: ['applied_at', 'desc'], limit }),
+    insertPrimeTrip: (row) => t.insert('prime_trips', row),
+    getPrimeTrip: (id) => first('prime_trips', { where: { id } }),
+    /** Conditional update: only applies if the row still matches `where` (e.g. status), so races are safe. */
+    async updatePrimeTrip(id, where, fields) { return (await t.update('prime_trips', { id, ...where }, fields))[0] ?? null; },
+    listPrimeTrips: (where = {}, { order = ['departure_at', 'asc'], limit = 100 } = {}) => t.rows('prime_trips', { where, order, limit }),
+    listPrimeBookings: (where = {}, { order = ['created_at', 'asc'], limit = 300 } = {}) => t.rows('prime_bookings', { where, order, limit }),
+    updatePrimeBookings: (where, fields) => t.update('prime_bookings', where, fields),
+    listDriversWhere: (where = {}) => t.rows('drivers', { where, limit: 300 }),
+
     // ---- demo autopilot ----
     listProfilesByEmails: (emails) => t.rows('profiles', { where: { email: { in: emails } }, columns: 'id, email, full_name' }),
     listDriversByProfileIds: (ids) => t.rows('drivers', { where: { profile_id: { in: ids } } }),

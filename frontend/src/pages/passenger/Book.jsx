@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { ArrowUpDown, MousePointerClick, Search } from 'lucide-react';
+import { ArrowRight, ArrowUpDown, Crown, MousePointerClick, Search } from 'lucide-react';
 import PlaceInput from '../../components/PlaceInput.jsx';
 import { RideCanvas } from '../../components/RideTracker.jsx';
 import CanvasLayout, { useSheetOffset } from '../../components/CanvasLayout.jsx';
@@ -172,6 +172,15 @@ export default function PassengerBook() {
           </div>
           <h1 className="text-[40px] font-semibold leading-[1.02]">Where to, <span className="serif text-accent">{firstName(me.profile.full_name)}</span>?</h1>
         </header>
+
+        <Link to="/passenger/prime" className="group flex items-center gap-3 rounded-3xl bg-gradient-to-r from-[#141821] to-[#262c3b] p-4 text-white ring-1 ring-[#f2d58a]/25 transition hover:ring-[#f2d58a]/50">
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-[#f2d58a]/15 text-[#f2d58a]"><Crown className="h-5 w-5" aria-hidden /></span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-sm font-semibold">Heading to the office? Try Delta Prime</span>
+            <span className="block truncate text-xs text-white/65">Premium car, max 3 verified leaders, about the price of a regular cab</span>
+          </span>
+          <ArrowRight className="h-4 w-4 text-[#f2d58a] transition group-hover:translate-x-0.5" aria-hidden />
+        </Link>
 
         <div className="rounded-3xl bg-surface-2 p-4 ring-1 ring-line">
           <PlaceInput label="Pickup" placeholder="Where should we pick you up?" value={pickup} onChange={changePickup}

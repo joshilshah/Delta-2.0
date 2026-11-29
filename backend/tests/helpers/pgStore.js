@@ -51,6 +51,8 @@ export function createPgStore(db) {
     ...createPhase2Store(tableOps),
     markArrived: (rid, did) => fn('public.mark_arrived($1,$2)', [rid, did]),
     adminCancelRide: (rid) => fn('public.admin_cancel_ride($1)', [rid]),
+    primeJoinTrip: ({ tripId, userId, label, latitude, longitude, seatPrice }) =>
+      fn('public.prime_join_trip($1,$2,$3,$4,$5,$6)', [tripId, userId, label, latitude, longitude, seatPrice]),
     ping: async () => { await q('select 1'); return true; },
     getProfile: (id) => one('select * from public.profiles where id = $1', [id]),
     completeOnboarding: (id, r) => fn('public.complete_onboarding($1,$2,$3,$4,$5)',

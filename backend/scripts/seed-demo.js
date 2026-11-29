@@ -27,7 +27,25 @@ const DRIVERS = [
   { email: 'driver1@demo.ridehail.test', full_name: 'Asha (demo driver)',  phone: '+91 00000 00001', vehicle_model: 'Maruti Swift Dzire (demo)', vehicle_registration: 'KA01 DEMO 0001', lat: 12.9738, lng: 77.6010 },
   { email: 'driver2@demo.ridehail.test', full_name: 'Ravi (demo driver)',  phone: '+91 00000 00002', vehicle_model: 'Hyundai Aura (demo)',       vehicle_registration: 'KA01 DEMO 0002', lat: 12.9610, lng: 77.5890 },
   { email: 'driver3@demo.ridehail.test', full_name: 'Meera (demo driver)', phone: '+91 00000 00003', vehicle_model: 'Toyota Etios (demo)',       vehicle_registration: 'KA01 DEMO 0003', lat: 12.9990, lng: 77.6400 },
+  // Delta Prime premium cars. Kept off duty: the Prime autopilot brings one online for a demo trip.
+  { email: 'driver4@demo.ridehail.test', full_name: 'Karan (demo driver)', phone: '+91 00000 00004', vehicle_model: 'Mercedes-Benz E-Class (demo)', vehicle_registration: 'KA01 PRIME 0004', lat: 12.9300, lng: 77.6300, tier: 'premium' },
+  { email: 'driver5@demo.ridehail.test', full_name: 'Aditi (demo driver)', phone: '+91 00000 00005', vehicle_model: 'BMW 5 Series (demo)',          vehicle_registration: 'KA01 PRIME 0005', lat: 12.9900, lng: 77.7200, tier: 'premium' },
 ];
+
+// Delta Prime sample co-riders: FICTIONAL people at FICTIONAL companies, for demos only.
+// [handle, name, designation, seniority, company, industry, home hub, interests]
+const EXECS = [
+  ['exec1', 'Ananya Rao', 'Chief Technology Officer', 'cxo', 'Finstack (demo)', 'Fintech', 'raheja-residency', ['AI', 'Running', 'Startups']],
+  ['exec2', 'Vikram Mehta', 'VP Engineering', 'vp', 'Cloudnine Labs (demo)', 'SaaS', 'prestige-shantiniketan', ['Cricket', 'AI']],
+  ['exec3', 'Priya Iyer', 'Founder & CEO', 'founder', 'Wellnest Health (demo)', 'Healthtech', 'adarsh-palm-retreat', ['Yoga', 'Startups']],
+  ['exec4', 'Rohan Kapoor', 'Director of Product', 'director', 'Kartwise (demo)', 'E-commerce', 'embassy-lake-terraces', ['Cricket', 'Product']],
+  ['exec5', 'Meghna Shah', 'Chief Financial Officer', 'cxo', 'Ledgerly (demo)', 'Fintech', 'kingfisher-towers', ['Investing', 'Golf']],
+  ['exec6', 'Arjun Nair', 'Chief Operating Officer', 'cxo', 'Logiq Freight (demo)', 'Logistics', 'brigade-gateway', ['Cycling', 'AI']],
+];
+const DEMO_RIDER_PRIME = {
+  designation: 'Chief Executive Officer', seniority: 'cxo', company: 'Delta Demo Co.', industry: 'Mobility',
+  home_hub_id: 'raheja-residency', interests: ['Startups', 'AI', 'Cricket'],
+};
 
 async function ensureUser({ email, ...meta }, role) {
   const { data, error } = await db.auth.admin.createUser({
@@ -43,7 +61,7 @@ async function ensureUser({ email, ...meta }, role) {
 }
 
 async function refreshDrivers(driverIds) {
-  for (const d of DRIVERS) {
+  for (const d of DRIVERS.filter((x) => x.tier !== 'premium')) {
     const driverId = driverIds[d.email];
     await db.from('drivers').update({ is_online: true }).eq('id', driverId);
     const { error } = await db.from('driver_locations').upsert({
@@ -65,8 +83,32 @@ async function keepFresh(driverIds) {
   if (e2) throw e2;
 }
 
+/** Delta Prime demo data: premium tier for driver4/5, fictional sample co-riders, the demo rider as a member. */
+async function seedPrime(driverIds, passengerId) {
+  for (const d of DRIVERS.filter((x) => x.tier === 'premium')) {
+    const { error } = await db.from('drivers').update({ tier: 'premium', is_online: false }).eq('id', driverIds[d.email]);
+    if (error) {
+      console.warn(`Skipping Delta Prime demo data (run migration 8 first): ${error.message}`);
+      return;
+    }
+  }
+  const approve = async (userId, fields) => {
+    const { error } = await db.from('prime_members').upsert({
+      user_id: userId, status: 'approved', review_note: 'Demo member', reviewed_at: new Date().toISOString(), ...fields,
+    });
+    if (error) throw error;
+  };
+  for (const [handle, name, designation, seniority, company, industry, hub, interests] of EXECS) {
+    const id = await ensureUser({ email: `${handle}@demo.ridehail.test`, full_name: name, phone: `+91 00000 001${handle.slice(-1)}` }, 'passenger');
+    await db.from('profiles').update({ full_name: name }).eq('id', id);
+    await approve(id, { designation, seniority, company, industry, home_hub_id: hub, interests });
+  }
+  await approve(passengerId, DEMO_RIDER_PRIME);
+  console.log(`Delta Prime: 2 premium demo cars, ${EXECS.length} fictional sample co-riders, demo rider is a Prime member.`);
+}
+
 async function main() {
-  await ensureUser(PASSENGER, 'passenger');
+  const passengerId = await ensureUser(PASSENGER, 'passenger');
   const driverIds = {};
   for (const d of DRIVERS) {
     const profileId = await ensureUser(d, 'driver');
@@ -75,6 +117,7 @@ async function main() {
     driverIds[d.email] = data.id;
   }
   await refreshDrivers(driverIds);
+  await seedPrime(driverIds, passengerId);
 
   console.log('\nDemo accounts ready (all drivers are UNVERIFIED demo drivers):');
   console.log(`  passenger: ${PASSENGER.email}`);

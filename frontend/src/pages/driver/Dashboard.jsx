@@ -9,6 +9,7 @@ import { setSoundEnabled, soundEnabled, chime } from '../../lib/chime.js';
 import CanvasLayout, { useSheetOffset } from '../../components/CanvasLayout.jsx';
 import MapView from '../../components/MapView.jsx';
 import SlideToConfirm from '../../components/SlideToConfirm.jsx';
+import PrimeDriverCard from '../../components/PrimeDriverCard.jsx';
 import { Route } from '../../components/RideParts.jsx';
 import { Alert, Plate, Segmented, SkeletonCard, Spinner, StatusBadge, Switch, UnverifiedBadge } from '../../components/ui.jsx';
 
@@ -87,6 +88,8 @@ export default function DriverDashboard() {
             </div>
           </Link>
         )}
+
+        {driver?.tier === 'premium' && <PrimeDriverCard />}
 
         {!driver ? <SkeletonCard lines={3} /> : !online ? (
           <section className="space-y-4 rounded-3xl bg-surface-2 p-5 ring-1 ring-line">
