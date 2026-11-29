@@ -178,7 +178,7 @@ export function createPrimeService({ store, fareService, demoService, prime = {}
       seats_left: trip.seats_total - bookings.length,
       minutes_from_requested: minutes,
       detour_km: Math.round(detour * 10) / 10,
-      match_score: Math.round(score),
+      match_score: Math.max(1, Math.min(99, Math.round(score))), // shown as a percentage
       reasons,
       co_riders: bookings.map((b) => { const p = people.get(b.user_id); return coRider(p?.member, p?.profile, b); }),
       is_demo: trip.is_demo,
@@ -216,6 +216,7 @@ export function createPrimeService({ store, fareService, demoService, prime = {}
     const busy = new Set((await store.listPrimeBookings({ user_id: { in: demoIds }, status: { in: ACTIVE_BOOKING } })).map((b) => b.user_id));
     const free = demoIds.filter((id) => !busy.has(id));
     const hubPt = pt(hub.latitude, hub.longitude);
+    const place = String(dest.address ?? '').split(',')[0].trim() || 'your office';
     // Leave close to the requested time, so a demo gets its car within a minute or two of joining.
     const plans = [{ offsetMin: 3, riders: 2, along: 0.9 }, { offsetMin: -4, riders: 1, along: 1.08 }];
     for (const plan of plans) {
@@ -225,12 +226,12 @@ export function createPrimeService({ store, fareService, demoService, prime = {}
       const departure = new Date(Math.max(now() + 3 * 60_000, depMs + plan.offsetMin * 60_000)).toISOString();
       const price = await quote(hub, drop);
       const trip = await store.insertPrimeTrip({
-        hub_id: hub.id, destination_label: 'Near your office (demo co-rider)', destination_latitude: drop.latitude,
+        hub_id: hub.id, destination_label: `Near ${place}`, destination_latitude: drop.latitude,
         destination_longitude: drop.longitude, departure_at: departure, standard_fare: price.standard_fare,
         seat_price: price.seat_price, is_demo: true, created_by: riders[0],
       });
       for (const id of riders) {
-        await store.primeJoinTrip({ tripId: trip.id, userId: id, label: 'Office district (demo co-rider)', latitude: drop.latitude, longitude: drop.longitude, seatPrice: price.seat_price });
+        await store.primeJoinTrip({ tripId: trip.id, userId: id, label: `Near ${place}`, latitude: drop.latitude, longitude: drop.longitude, seatPrice: price.seat_price });
       }
     }
   }
