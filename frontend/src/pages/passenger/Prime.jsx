@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import {
-  ArrowRight, BadgeCheck, Briefcase, Building2, Car, Check, Clock3, Crown, Leaf, MapPin, Phone, ShieldCheck, Sparkles, Users, X,
+  ArrowRight, BadgeCheck, Car, Check, Clock3, Crown, Leaf, MapPin, Phone, ShieldCheck, Sparkles, Users, X,
 } from 'lucide-react';
 import { Page } from '../../components/Layout.jsx';
 import MapView from '../../components/MapView.jsx';
@@ -323,12 +323,23 @@ export default function Prime() {
   const showTrip = ride.data?.trip && !(ride.data.trip.status === 'completed' && dismissed === ride.data.trip.id);
 
   return (
-    <Page className="max-w-2xl space-y-6">
-      <header className="space-y-3">
-        <PrimeBadge />
-        <h1 className="text-[38px] font-semibold leading-[1.05]">Your commute, <span className="serif text-accent">upgraded.</span></h1>
-        <p className="text-fg-soft">A premium car from your residence to the office, shared with at most two verified leaders going your way, for about the price of a regular cab.</p>
-      </header>
+    <Page className="max-w-2xl space-y-5">
+      {member?.status === 'approved' ? (
+        // Members came to book: a one-line title, straight to the planner (Uber/Rapido style).
+        <header className="flex items-center justify-between gap-3">
+          <h1 className="flex items-center gap-2 text-[28px] font-semibold leading-none"><Crown className="h-6 w-6 text-[#c9a64a]" aria-hidden />Prime</h1>
+          <span className="flex items-center gap-2">
+            <span className="chip"><ShieldCheck className="h-3.5 w-3.5 text-success" aria-hidden />Verified</span>
+            <button className="btn-ghost !px-3 !py-1.5 text-xs" onClick={() => setEditing((e) => !e)}>{editing ? 'Close' : 'Profile'}</button>
+          </span>
+        </header>
+      ) : (
+        <header className="space-y-3">
+          <PrimeBadge />
+          <h1 className="text-[34px] font-semibold leading-[1.05]">Your commute, <span className="serif text-accent">upgraded.</span></h1>
+          <p className="text-fg-soft">A premium car to the office, shared with at most two verified leaders going your way.</p>
+        </header>
+      )}
       {error && <Alert>{error.code === 'MIGRATION_REQUIRED' ? 'Delta Prime needs a database update (migration 8).' : error.message}</Alert>}
 
       {!member && !error && <><Intro /><ApplyForm hubs={hubs.data ?? []} onDone={(m) => mem.setData(m)} /></>}
@@ -346,20 +357,15 @@ export default function Prime() {
 
       {member?.status === 'approved' && (
         <>
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-3xl bg-surface p-4 ring-1 ring-line">
-            <span className="flex min-w-0 items-center gap-3 text-sm">
-              <ShieldCheck className="h-5 w-5 shrink-0 text-success" aria-hidden />
-              <span className="min-w-0"><span className="font-semibold">Verified Prime member</span><span className="block truncate text-xs text-muted"><Briefcase className="mr-1 inline h-3 w-3" aria-hidden />{member.designation}, {member.company} · <Building2 className="mr-1 inline h-3 w-3" aria-hidden />{hubs.data?.find((h) => h.id === member.home_hub_id)?.name}</span></span>
-            </span>
-            <button className="btn-ghost !px-3 !py-1.5 text-xs" onClick={() => setEditing((e) => !e)}>{editing ? 'Close' : 'Edit profile'}</button>
-          </div>
           {editing && <ApplyForm hubs={hubs.data ?? []} existing={member} onDone={(m) => { mem.setData(m); setEditing(false); }} />}
           {showTrip
             ? <LiveTrip ride={ride.data} onChanged={() => { setDismissed(ride.data.trip.id); ride.refresh(); }} />
             : <Planner hubs={hubs.data ?? []} member={member} onBooked={(r) => ride.setData(r)} />}
         </>
       )}
-      <p className="flex items-center gap-1.5 text-xs text-muted"><MapPin className="h-3.5 w-3.5" aria-hidden />Launching at Bengaluru’s premium residences: {(hubs.data ?? []).map((h) => h.name).join(', ')}.</p>
+      {member?.status !== 'approved' && (
+        <p className="flex items-center gap-1.5 text-xs text-muted"><MapPin className="h-3.5 w-3.5" aria-hidden />Launching at Bengaluru’s premium residences: {(hubs.data ?? []).map((h) => h.name).join(', ')}.</p>
+      )}
     </Page>
   );
 }

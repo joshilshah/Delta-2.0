@@ -9,36 +9,13 @@ import { RecentChips, SavedChips } from '../../components/RecentPlaces.jsx';
 import { FareTicket } from '../../components/RideParts.jsx';
 import { Alert, SkeletonCard, Spinner } from '../../components/ui.jsx';
 import { useLiveData } from '../../context/LiveContext.jsx';
-import { useAuth } from '../../context/AuthContext.jsx';
 import { locateMe, reverseGeocode } from '../../lib/geo.js';
 import { inr } from '../../lib/format.js';
 import { api } from '../../services/api.js';
 
 const newKey = () => `bk-${crypto.randomUUID()}`;
-const firstName = (n = '') => n.replace(/\(.*?\)/g, '').trim().split(/\s+/)[0];
-const greeting = () => {
-  const h = new Date().getHours();
-  return h < 5 ? 'Up late' : h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
-};
-
-function Steps({ step }) {
-  const steps = ['Route', 'Fare', 'Driver'];
-  return (
-    <ol className="flex items-center gap-2 text-xs font-medium" aria-label="Booking steps">
-      {steps.map((s, i) => (
-        <li key={s} className="flex items-center gap-2">
-          <span className={`grid h-6 w-6 place-items-center rounded-full text-[11px] font-semibold transition ${i < step ? 'bg-accent text-white' : i === step ? 'bg-fg text-canvas' : 'bg-surface-2 text-muted ring-1 ring-line'}`}>{i + 1}</span>
-          <span className={i <= step ? 'text-fg' : 'text-muted'}>{s}</span>
-          {i < steps.length - 1 && <span className={`h-px w-5 ${i < step ? 'bg-accent' : 'bg-line'}`} />}
-        </li>
-      ))}
-    </ol>
-  );
-}
-
 export default function PassengerBook() {
   const { activeRide, rideLoading, refreshRide } = useLiveData();
-  const { me } = useAuth();
   const routeState = useLocation().state; // the home sheet can hand over a destination to book again
   const offset = useSheetOffset();
   const [pickup, setPickup] = useState(null);
@@ -146,7 +123,6 @@ export default function PassengerBook() {
   }
 
   const ready = pickup && destination && fare && !estimating;
-  const step = !pickup || !destination ? 0 : 1;
   const hint = !pickup ? 'Tap the map to set your pickup' : !destination ? 'Tap the map to drop your destination' : null;
 
   const map = (
@@ -164,23 +140,14 @@ export default function PassengerBook() {
 
   return (
     <CanvasLayout map={map}>
-      <div className="space-y-6">
-        <header className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="text-sm text-muted">{greeting()}</p>
-            <Steps step={step} />
-          </div>
-          <h1 className="text-[40px] font-semibold leading-[1.02]">Where to, <span className="serif text-accent">{firstName(me.profile.full_name)}</span>?</h1>
+      <div className="space-y-5">
+        {/* Action first (Uber/Rapido style): one short title, then the route. */}
+        <header className="flex items-center justify-between gap-3">
+          <h1 className="text-[28px] font-semibold leading-none">Where to?</h1>
+          <Link to="/passenger/prime" className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[#141821] px-3 py-1.5 text-xs font-semibold text-[#f2d58a] ring-1 ring-[#f2d58a]/30 transition hover:ring-[#f2d58a]/60">
+            <Crown className="h-3.5 w-3.5" aria-hidden />Prime<ArrowRight className="h-3 w-3" aria-hidden />
+          </Link>
         </header>
-
-        <Link to="/passenger/prime" className="group flex items-center gap-3 rounded-3xl bg-gradient-to-r from-[#141821] to-[#262c3b] p-4 text-white ring-1 ring-[#f2d58a]/25 transition hover:ring-[#f2d58a]/50">
-          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-[#f2d58a]/15 text-[#f2d58a]"><Crown className="h-5 w-5" aria-hidden /></span>
-          <span className="min-w-0 flex-1">
-            <span className="block text-sm font-semibold">Heading to the office? Try Delta Prime</span>
-            <span className="block truncate text-xs text-white/65">Premium car, max 3 verified leaders, about the price of a regular cab</span>
-          </span>
-          <ArrowRight className="h-4 w-4 text-[#f2d58a] transition group-hover:translate-x-0.5" aria-hidden />
-        </Link>
 
         <div className="rounded-3xl bg-surface-2 p-4 ring-1 ring-line">
           <PlaceInput label="Pickup" placeholder="Where should we pick you up?" value={pickup} onChange={changePickup}

@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, ChevronDown, Crosshair, Power } from 'lucide-react';
-import { useAuth } from '../../context/AuthContext.jsx';
 import { useLiveData } from '../../context/LiveContext.jsx';
 import { useNow } from '../../hooks/useLive.js';
 import { api } from '../../services/api.js';
@@ -14,8 +13,6 @@ import { Route } from '../../components/RideParts.jsx';
 import { Alert, Plate, Segmented, SkeletonCard, Spinner, StatusBadge, Switch, UnverifiedBadge } from '../../components/ui.jsx';
 
 const STALE_AFTER_S = 120; // matches the backend's LOCATION_STALE_SECONDS default
-const firstName = (n = '') => n.replace(/\(.*?\)/g, '').trim().split(/\s+/)[0];
-const greeting = () => { const h = new Date().getHours(); return h < 5 ? 'Late shift' : h < 12 ? 'Morning' : h < 17 ? 'Afternoon' : 'Evening'; };
 const ago = (s) => (s < 5 ? 'just now' : s < 60 ? `${s}s ago` : `${Math.floor(s / 60)}m ago`);
 
 function LocationRow({ driver, loc }) {
@@ -43,7 +40,6 @@ function LocationRow({ driver, loc }) {
 }
 
 export default function DriverDashboard() {
-  const { me } = useAuth();
   const live = useLiveData();
   const { driver, online, activeRide, loc } = live;
   const offset = useSheetOffset();
@@ -69,12 +65,10 @@ export default function DriverDashboard() {
   return (
     <CanvasLayout map={map}>
       <div className="space-y-6">
-        <header className="flex items-start justify-between gap-4">
-          <div>
-            <p className="text-sm text-muted">{greeting()},</p>
-            <h1 className="text-[40px] font-semibold leading-[1.02]"><span className="serif text-live">{firstName(me.profile.full_name)}</span></h1>
-          </div>
-          {driver && <div className="flex flex-col items-end gap-2 pt-2"><Plate>{driver.vehicle_registration}</Plate><span className="text-xs text-muted">{driver.vehicle_model}</span></div>}
+        {/* Action first: a one-line header; the go-online slider sits right under it. */}
+        <header className="flex items-center justify-between gap-3">
+          <h1 className="text-[28px] font-semibold leading-none">{online ? 'Online' : 'Offline'}</h1>
+          {driver && <Plate>{driver.vehicle_registration}</Plate>}
         </header>
 
         {onTrip && (
@@ -93,10 +87,6 @@ export default function DriverDashboard() {
 
         {!driver ? <SkeletonCard lines={3} /> : !online ? (
           <section className="space-y-4 rounded-3xl bg-surface-2 p-5 ring-1 ring-line">
-            <div>
-              <h2 className="text-2xl font-semibold">You’re <span className="serif">offline</span></h2>
-              <p className="mt-1 text-sm text-muted">Go online to start receiving ride requests nearby. We’ll ask to use your location.</p>
-            </div>
             <SlideToConfirm label="Slide to go online" busy={toggling} onConfirm={() => setOnline(true)} />
             {toggleError && <Alert>{toggleError}</Alert>}
           </section>
@@ -112,7 +102,6 @@ export default function DriverDashboard() {
               </div>
               <div className="min-w-0 flex-1">
                 <h2 className="text-xl font-semibold">{onTrip ? 'On a trip' : 'Looking for requests'}</h2>
-                <p className="text-sm text-muted">{onTrip ? 'New requests are paused until this trip ends.' : 'Nearest-driver-first. A request will take over your screen.'}</p>
               </div>
             </div>
             <LocationRow driver={driver} loc={loc} />

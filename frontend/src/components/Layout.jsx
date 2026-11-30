@@ -128,11 +128,12 @@ function BottomNav() {
   const tabs = useTabs();
   return (
     <nav className="fixed inset-x-3 bottom-3 z-40 pb-[env(safe-area-inset-bottom)] md:hidden" aria-label="Main">
-      <ul className="sheet mx-auto flex max-w-sm items-center justify-around gap-1 !rounded-full p-1.5">
+      <ul className="sheet mx-auto flex max-w-sm items-center justify-around gap-1 !rounded-[26px] p-1.5">
         {tabs.map((t) => (
-          <li key={t.label} className="flex-1">
+          <li key={t.label} className="min-w-0 flex-1">
+            {/* Icon over label (as in Uber/Rapido), so four tabs fit a 360 px phone without clipping. */}
             <Link to={t.to} aria-current={t.active ? 'page' : undefined}
-              className={`relative flex items-center justify-center gap-2 rounded-full px-3 py-2.5 text-[13px] font-semibold transition ${t.active ? 'bg-fg text-canvas' : 'text-muted'}`}>
+              className={`relative flex flex-col items-center justify-center gap-0.5 rounded-[20px] px-1 py-2 text-[11px] font-semibold transition ${t.active ? 'bg-fg text-canvas' : 'text-muted'}`}>
               <span className="relative">
                 <t.icon className="h-[18px] w-[18px]" aria-hidden />
                 {t.badge ? <span className="absolute -right-2.5 -top-2 grid h-4 min-w-4 place-items-center rounded-full bg-accent px-1 text-[10px] font-bold text-white">{t.badge}</span> : null}
