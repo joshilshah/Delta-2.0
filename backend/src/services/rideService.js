@@ -1,12 +1,27 @@
 import { AppError } from '../errors.js';
 import { haversineKm } from '../matching/geo.js';
 import { buildRideView } from './rideView.js';
+import { DEFAULT_CANCELLATION, cancellationQuote, pathKm } from './cancellationPolicy.js';
 
 /**
  * Passenger/driver ride operations. `user` is always the authenticated identity
  * attached by the auth middleware: { id, role, driver? } - never client-supplied IDs.
  */
-export function createRideService({ store, fareService, dispatchService, minTripMeters = 100 }) {
+export function createRideService({ store, fareService, dispatchService, minTripMeters = 100, cancellation = DEFAULT_CANCELLATION }) {
+  /** What the rider would pay to cancel now: driver arrived, or drove `freeKm`+ since accepting (tracked path). */
+  async function quoteCancellation(ride) {
+    if (ride.status !== 'accepted') return cancellationQuote({ price: ride.estimated_fare, arrived: false, drivenKm: 0 }, cancellation);
+    const [events, loc] = await Promise.all([
+      store.listTrackingEvents(ride.id, { limit: 2000 }).catch(() => []),
+      ride.driver_id ? store.getDriverLocationRow(ride.driver_id).catch(() => null) : null,
+    ]);
+    const points = events.filter((e) => e.kind === 'location' && e.ride_status === 'accepted')
+      .sort((a, b) => new Date(a.recorded_at) - new Date(b.recorded_at));
+    const lastAt = points.length ? new Date(points[points.length - 1].recorded_at) : null;
+    if (loc && points.length && new Date(loc.updated_at) > lastAt) points.push(loc); // the newest fix may not be logged yet
+    return cancellationQuote({ price: ride.estimated_fare, arrived: Boolean(ride.arrived_at), drivenKm: pathKm(points) }, cancellation);
+  }
+
   async function viewFor(ride, viewerRole) {
     const parties = await store.getRideParties(ride);
     let matching;
@@ -94,10 +109,18 @@ export function createRideService({ store, fareService, dispatchService, minTrip
       return ride ? viewFor(ride, user.role) : null;
     },
 
+    /** Rider only: the fee they'd pay if they cancelled right now (shown before they confirm). */
+    async cancellationQuote(user, rideId) {
+      const { ride, role } = await loadForParticipant(rideId, user);
+      if (role !== 'passenger') throw new AppError(403, 'FORBIDDEN', 'Only the rider can see the cancellation fee.');
+      return { ...(await quoteCancellation(ride)), price: Number(ride.estimated_fare), currency: 'INR' };
+    },
+
     async cancelRide(user, rideId) {
       const { ride, role } = await loadForParticipant(rideId, user);
       const actorId = role === 'passenger' ? user.id : user.driver.id;
-      await store.cancelRide(ride.id, role, actorId);
+      const fee = role === 'passenger' ? (await quoteCancellation(ride)).fee : 0;
+      await store.cancelRide(ride.id, role, actorId, fee);
       return viewFor(await store.getRide(ride.id), role);
     },
 

@@ -48,6 +48,7 @@ export function createRouter({ controllers: c, auth, store }) {
   router.post('/prime/search', passenger, h(c.primeSearch));
   router.post('/prime/bookings', passenger, h(c.primeBook));
   router.delete('/prime/bookings/:id', passenger, h(c.primeCancel));
+  router.get('/prime/bookings/:id/cancellation', passenger, h(c.primeCancelQuote));
   router.get('/prime/ride', passenger, h(c.primeRide));
   router.get('/prime/history', passenger, h(c.primeHistory));
   router.get('/prime/driver/trip', driver, h(c.primeDriverTrip));
@@ -90,6 +91,7 @@ export function createRouter({ controllers: c, auth, store }) {
   router.get('/rides/active', anyRole, h(c.getActiveRide)); // must precede /rides/:id
   router.get('/rides/:id', anyRole, h(c.getRide));
   router.post('/rides/:id/cancel', anyRole, h(c.cancelRide));
+  router.get('/rides/:id/cancellation', anyRole, h(c.cancellationQuote));
   router.post('/rides/:id/start', driver, h(c.startRide));
   router.post('/rides/:id/complete', driver, h(c.completeRide));
   router.post('/rides/:id/arrived', driver, h(c.markArrived));

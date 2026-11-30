@@ -136,6 +136,13 @@ export function createSupabaseStore(db) {
         .eq('driver_id', driverId).eq('status', 'completed').gte('completed_at', sinceIso)
         .order('completed_at', { ascending: false }).limit(500));
     },
+    async listCancellationFeesForDriver(driverId, sinceIso) {
+      let q = db.from('rides')
+        .select('id, cancelled_at, cancellation_fee, pickup_address, destination_address')
+        .eq('driver_id', driverId).eq('status', 'cancelled').gt('cancellation_fee', 0);
+      if (sinceIso) q = q.gte('cancelled_at', sinceIso);
+      return check(await q.order('cancelled_at', { ascending: false }).limit(500));
+    },
     async driverAllTimeTotals(driverId) {
       const rows = check(await db.from('rides').select('estimated_fare, distance_km')
         .eq('driver_id', driverId).eq('status', 'completed').limit(10000));
@@ -232,8 +239,16 @@ export function createSupabaseStore(db) {
     markUnmatched: (rideId) => rpc('mark_ride_unmatched', { p_ride_id: rideId }),
     startRide: (rideId, driverId) => rpc('start_ride', { p_ride_id: rideId, p_driver_id: driverId }),
     completeRide: (rideId, driverId) => rpc('complete_ride', { p_ride_id: rideId, p_driver_id: driverId }),
-    cancelRide: (rideId, role, actorId) =>
-      rpc('cancel_ride', { p_ride_id: rideId, p_actor_role: role, p_actor_id: actorId }),
+    async cancelRide(rideId, role, actorId, fee = 0) {
+      const args = { p_ride_id: rideId, p_actor_role: role, p_actor_id: actorId };
+      try {
+        return await rpc('cancel_ride', { ...args, p_fee: fee });
+      } catch (err) {
+        // Database without migration 9 yet: cancel the old way (no fee) rather than fail.
+        if (err.code === 'MIGRATION_REQUIRED') return rpc('cancel_ride', args);
+        throw err;
+      }
+    },
 
     /** Rides still waiting for dispatch with no live offer (e.g. server restarted mid-dispatch). */
     async listStalledRideIds(olderThanSeconds) {

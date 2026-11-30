@@ -21,6 +21,7 @@ export function createControllers({
     async primeSearch(req, res) { res.json(await primeService.search(req.user, parse(primeSearchSchema, req.body))); },
     async primeBook(req, res) { res.status(201).json(await primeService.book(req.user, parse(primeBookSchema, req.body))); },
     async primeCancel(req, res) { res.json(await primeService.cancel(req.user, id(req))); },
+    async primeCancelQuote(req, res) { res.json({ cancellation: await primeService.cancellationQuoteFor(req.user, id(req)) }); },
     async primeRide(req, res) { res.json(await primeService.myRide(req.user)); },
     async primeHistory(req, res) { res.json(await primeService.history(req.user)); },
     async primeDriverTrip(req, res) { res.json(await primeService.driverTrip(req.user)); },
@@ -160,6 +161,9 @@ export function createControllers({
     },
     async cancelRide(req, res) {
       res.json({ ride: await rideService.cancelRide(req.user, id(req)) });
+    },
+    async cancellationQuote(req, res) {
+      res.json({ cancellation: await rideService.cancellationQuote(req.user, id(req)) });
     },
     async startRide(req, res) {
       res.json({ ride: await rideService.startRide(req.user, id(req)) });

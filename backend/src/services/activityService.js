@@ -39,6 +39,7 @@ export function createActivityService({ store }) {
           created_at: r.created_at,
           completed_at: r.completed_at,
           cancelled_by: r.cancelled_by ?? null,
+          cancellation_fee: Number(r.cancellation_fee ?? 0),
           counterpart: who,
         };
       });
@@ -47,15 +48,17 @@ export function createActivityService({ store }) {
 
     async earnings(driver, { days = 30 } = {}) {
       const since = new Date(Date.now() - days * DAY).toISOString();
-      const [trips, allTime] = await Promise.all([
+      const [trips, allTime, fees, allFees] = await Promise.all([
         store.listCompletedForDriver(driver.id, since),
         store.driverAllTimeTotals(driver.id),
+        // Cancellation fees the chauffeur kept (rider cancelled late). Older databases without the column: none.
+        store.listCancellationFeesForDriver(driver.id, since).catch(() => []),
+        store.listCancellationFeesForDriver(driver.id, null).catch(() => []),
       ]);
-      return {
-        currency: 'INR',
-        window_days: days,
-        trips: trips.map((t) => ({
+      const items = [
+        ...trips.map((t) => ({
           id: t.id,
+          kind: 'trip',
           completed_at: t.completed_at,
           fare: Number(t.estimated_fare),
           distance_km: Number(t.distance_km),
@@ -63,7 +66,23 @@ export function createActivityService({ store }) {
           pickup_address: t.pickup_address,
           destination_address: t.destination_address,
         })),
-        all_time: { trips: allTime.trips, fare: Math.round(allTime.fare), distance_km: Math.round(allTime.distance_km * 10) / 10 },
+        ...fees.map((f) => ({
+          id: f.id,
+          kind: 'cancellation_fee',
+          completed_at: f.cancelled_at,
+          fare: Number(f.cancellation_fee),
+          distance_km: 0,
+          duration_minutes: 0,
+          pickup_address: f.pickup_address,
+          destination_address: f.destination_address,
+        })),
+      ].sort((a, b) => new Date(b.completed_at) - new Date(a.completed_at));
+      const feeTotal = allFees.reduce((a, f) => a + Number(f.cancellation_fee), 0);
+      return {
+        currency: 'INR',
+        window_days: days,
+        trips: items,
+        all_time: { trips: allTime.trips, fare: Math.round(allTime.fare + feeTotal), distance_km: Math.round(allTime.distance_km * 10) / 10 },
       };
     },
 

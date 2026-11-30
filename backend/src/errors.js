@@ -41,10 +41,10 @@ export function mapDbError(error) {
   const message = String(error?.message ?? '');
   const known = DB_ERRORS[message];
   if (known) return new AppError(known[0], message, known[1]);
-  // Missing table / column / function: the Phase 2 migration has not been applied to this database yet.
+  // Missing table / column / function: a migration has not been applied to this database yet.
   if (MISSING_SCHEMA.has(String(error?.code ?? ''))) {
     return new AppError(503, 'MIGRATION_REQUIRED',
-      'This feature needs a database update: run supabase/migrations/20250101000005_phase2.sql in the Supabase SQL editor.');
+      'This feature needs a database update: run the newest files in supabase/migrations/ in the Supabase SQL editor.');
   }
   return new AppError(503, 'DATABASE_UNAVAILABLE',
     'The database is temporarily unavailable. Please try again.');

@@ -27,6 +27,7 @@ export function buildRideView({ ride, parties, viewerRole, matching }) {
     fare_breakdown: ride.fare_breakdown ?? null,
     currency: 'INR',
     cancelled_by: ride.cancelled_by ?? null,
+    cancellation_fee: Number(ride.cancellation_fee ?? 0),
     created_at: ride.created_at,
     accepted_at: ride.accepted_at,
     started_at: ride.started_at,

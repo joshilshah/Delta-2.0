@@ -7,6 +7,7 @@ import { EtaPill } from '../../components/RideTracker.jsx';
 import { useLiveData } from '../../context/LiveContext.jsx';
 import { api } from '../../services/api.js';
 import { inr } from '../../lib/format.js';
+import { cancelledLine } from '../../lib/cancellation.js';
 import { celebrate } from '../../lib/celebrate.js';
 import CanvasLayout, { useSheetOffset } from '../../components/CanvasLayout.jsx';
 import MapView from '../../components/MapView.jsx';
@@ -25,7 +26,7 @@ function copy(ride) {
       : ['Pick up', who, 'Head to the pickup point. Slide “Arrived” when you get there: the passenger is notified instantly.'];
     case 'in_progress': return ['Drive to', 'drop-off', 'Complete the trip when you arrive.'];
     case 'completed': return ['Trip', 'complete', 'Nicely done. You’re available for new requests.'];
-    case 'cancelled': return ['Ride', 'cancelled', `Cancelled by ${ride.cancelled_by === 'driver' ? 'you' : 'the passenger'}. You’re available again.`];
+    case 'cancelled': return ['Ride', 'cancelled', cancelledLine(ride, 'driver')];
     default: return ['Your', 'trip', ''];
   }
 }

@@ -1,5 +1,6 @@
 import { AppError } from '../errors.js';
 import { haversineKm } from '../matching/geo.js';
+import { DEFAULT_CANCELLATION, cancellationQuote } from './cancellationPolicy.js';
 
 /**
  * DELTA PRIME: premium shared commutes for senior professionals.
@@ -32,7 +33,7 @@ const offsetKm = (p, distKm, bearingDeg) => {
     p.longitude + (distKm * Math.sin(r)) / (111.32 * Math.cos((p.latitude * Math.PI) / 180)));
 };
 
-export function createPrimeService({ store, fareService, demoService, prime = {}, logger = console, now = () => Date.now() }) {
+export function createPrimeService({ store, fareService, demoService, prime = {}, cancellation = DEFAULT_CANCELLATION, logger = console, now = () => Date.now() }) {
   const cfg = {
     seatMultiplier: 1.2,
     soloMultiplier: 2.5,
@@ -163,7 +164,8 @@ export function createPrimeService({ store, fareService, demoService, prime = {}
     const myInterests = new Set((me.interests ?? []).map((s) => s.toLowerCase()));
     const sharedInterests = [...new Set(riders.flatMap((r) => (r.member?.interests ?? []).filter((i) => myInterests.has(i.toLowerCase()))))];
     const sameIndustry = riders.filter((r) => r.member?.industry?.toLowerCase() === me.industry?.toLowerCase()).length;
-    const score = 100 - Math.abs(minutes) * 1.5 - detour * 8 + sameIndustry * 8 + sharedInterests.length * 5 + (bookings.length ? 6 : 0);
+    // 70 = same hub, on time, on the way; like-mindedness lifts it towards 99.
+    const score = 70 - Math.abs(minutes) * 1.5 - detour * 8 + sameIndustry * 8 + sharedInterests.length * 5 + (bookings.length ? 6 : 0);
     const reasons = [
       minutes === 0 ? 'Leaves at your time' : `Leaves ${Math.abs(minutes)} min ${minutes > 0 ? 'after' : 'before'} your time`,
       detour < 0.5 ? 'Drop-offs right on your way' : `Drop-offs close to your route (+${detour.toFixed(1)} km)`,
@@ -226,12 +228,12 @@ export function createPrimeService({ store, fareService, demoService, prime = {}
       const departure = new Date(Math.max(now() + 3 * 60_000, depMs + plan.offsetMin * 60_000)).toISOString();
       const price = await quote(hub, drop);
       const trip = await store.insertPrimeTrip({
-        hub_id: hub.id, destination_label: `Near ${place}`, destination_latitude: drop.latitude,
+        hub_id: hub.id, destination_label: place, destination_latitude: drop.latitude,
         destination_longitude: drop.longitude, departure_at: departure, standard_fare: price.standard_fare,
         seat_price: price.seat_price, is_demo: true, created_by: riders[0],
       });
       for (const id of riders) {
-        await store.primeJoinTrip({ tripId: trip.id, userId: id, label: `Near ${place}`, latitude: drop.latitude, longitude: drop.longitude, seatPrice: price.seat_price });
+        await store.primeJoinTrip({ tripId: trip.id, userId: id, label: place, latitude: drop.latitude, longitude: drop.longitude, seatPrice: price.seat_price });
       }
     }
   }
@@ -265,20 +267,47 @@ export function createPrimeService({ store, fareService, demoService, prime = {}
     return myRide(user);
   }
 
-  async function cancel(user, bookingId) {
+  // A seat can be cancelled until the rider boards; the car waiting at the hub ('boarding') counts as arrived.
+  const CANCELLABLE_TRIP = [...OPEN_TRIP, 'boarding'];
+
+  async function ownBooking(user, bookingId) {
     const [b] = await store.listPrimeBookings({ id: bookingId, user_id: user.id }, { limit: 1 });
     if (!b) throw new AppError(404, 'PRIME_BOOKING_NOT_FOUND', 'Booking not found.');
     if (b.status !== 'booked') throw new AppError(409, 'PRIME_CANCEL_TOO_LATE', 'This ride has already started.');
     const trip = await store.getPrimeTrip(b.trip_id);
-    if (!OPEN_TRIP.includes(trip.status)) throw new AppError(409, 'PRIME_CANCEL_TOO_LATE', 'Your car is already at the pickup point.');
+    if (!CANCELLABLE_TRIP.includes(trip.status)) throw new AppError(409, 'PRIME_CANCEL_TOO_LATE', 'This ride has already started.');
+    return { b, trip };
+  }
+
+  /** Fee if this seat were cancelled now: car at the hub, or chauffeur already `freeKm`+ from where they were assigned. */
+  async function quoteSeat(trip, b) {
+    let drivenKm = 0;
+    if (trip.status === 'confirmed' && trip.driver_id && trip.driver_start_latitude != null) {
+      const loc = await store.getDriverLocationRow(trip.driver_id).catch(() => null);
+      if (loc) drivenKm = km(pt(trip.driver_start_latitude, trip.driver_start_longitude), pt(loc.latitude, loc.longitude));
+    }
+    return cancellationQuote({ price: b.seat_price, arrived: trip.status === 'boarding', drivenKm }, cancellation);
+  }
+
+  async function cancellationQuoteFor(user, bookingId) {
+    const { b, trip } = await ownBooking(user, bookingId);
+    return { ...(await quoteSeat(trip, b)), price: Number(b.seat_price), currency: 'INR' };
+  }
+
+  async function cancel(user, bookingId) {
+    const { b, trip } = await ownBooking(user, bookingId);
+    const { fee } = await quoteSeat(trip, b);
     const at = new Date(now()).toISOString();
-    await store.updatePrimeBookings({ id: b.id, status: 'booked' }, { status: 'cancelled', cancelled_at: at });
+    const done = { status: 'cancelled', cancelled_at: at };
+    // Databases without migration 9 have no fee column: cancel without recording a fee rather than fail.
+    await store.updatePrimeBookings({ id: b.id, status: 'booked' }, fee ? { ...done, cancellation_fee: fee } : done)
+      .catch((err) => { if (fee && err.code === 'MIGRATION_REQUIRED') return store.updatePrimeBookings({ id: b.id, status: 'booked' }, done); throw err; });
     const left = await store.listPrimeBookings({ trip_id: trip.id, status: { in: ACTIVE_BOOKING } });
     if (!left.length) {
-      await store.updatePrimeTrip(trip.id, { status: { in: OPEN_TRIP } }, { status: 'cancelled', cancelled_at: at });
+      await store.updatePrimeTrip(trip.id, { status: { in: CANCELLABLE_TRIP } }, { status: 'cancelled', cancelled_at: at });
       if (trip.driver_id) await parkIfAutopilot(trip.driver_id);
     }
-    return { cancelled: true };
+    return { cancelled: true, cancellation_fee: fee, currency: 'INR' };
   }
 
   // ---------------- views ----------------
@@ -482,6 +511,14 @@ export function createPrimeService({ store, fareService, demoService, prime = {}
           await store.setDriverOnline(pick.driver.id, true);
           await store.upsertDriverLocation(pick.driver.id, start.latitude, start.longitude);
         }
+        if (assigned) {
+          // Remember where the chauffeur set off from (cancellation fee after 1.5 km). Skipped on databases without migration 9.
+          const loc = await store.getDriverLocationRow(pick.driver.id).catch(() => null);
+          if (loc) {
+            await store.updatePrimeTrip(trip.id, { driver_id: pick.driver.id },
+              { driver_start_latitude: loc.latitude, driver_start_longitude: loc.longitude }).catch(() => {});
+          }
+        }
       }
     }
     if (await demoService?.isEnabled?.()) {
@@ -527,7 +564,7 @@ export function createPrimeService({ store, fareService, demoService, prime = {}
   }
 
   return {
-    config: cfg, hubs: async () => ({ hubs: await store.listPrimeHubs() }), membership, apply, search, book, cancel, myRide, history,
+    config: cfg, hubs: async () => ({ hubs: await store.listPrimeHubs() }), membership, apply, search, book, cancel, cancellationQuoteFor, myRide, history,
     driverTrip, driverAction, tick, adminMembers, adminReview, adminTrips, quote,
   };
 }

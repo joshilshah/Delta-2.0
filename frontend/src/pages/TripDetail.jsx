@@ -63,7 +63,12 @@ export default function TripDetail() {
           <h1 className="mt-2 text-[34px] font-semibold leading-tight">{ride.destination.address.split(',')[0]}</h1>
           <p className="text-sm text-muted">{when(ride.created_at)}</p>
         </div>
-        <p className={`num text-4xl font-semibold ${ride.status === 'completed' ? '' : 'text-muted line-through decoration-2'}`}>{inr(ride.estimated_fare)}</p>
+        <div className="text-right">
+          <p className={`num text-4xl font-semibold ${ride.status === 'completed' ? '' : 'text-muted line-through decoration-2'}`}>{inr(ride.estimated_fare)}</p>
+          {ride.status === 'cancelled' && Number(ride.cancellation_fee) > 0 && (
+            <p className="mt-1 text-sm"><span className="num font-semibold">{inr(ride.cancellation_fee)}</span> <span className="text-muted">cancellation fee{role === 'driver' ? ' earned' : ''}</span></p>
+          )}
+        </div>
       </header>
 
       {active && (

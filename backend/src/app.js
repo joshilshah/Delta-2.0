@@ -30,7 +30,7 @@ export function createApp({
     store, matching: config.matching, logger, onNoDrivers: (ride) => demoService?.provideDriver(ride),
   });
   const rideService = createRideService({
-    store, fareService, dispatchService, minTripMeters: config.minTripMeters,
+    store, fareService, dispatchService, minTripMeters: config.minTripMeters, cancellation: config.cancellation,
   });
   const trackingService = createTrackingService({ store, tracking: config.tracking, logger });
   demoService = createDemoService({ store, trackingService, demo: config.demo, logger, now: demoClock });
@@ -42,7 +42,7 @@ export function createApp({
   const supportService = createSupportService({ store, triageAfterSeconds: config.support?.triageAfterSeconds ?? 60 });
   const safetyService = createSafetyService({ store, supportService });
   const adminService = createAdminService({ store, demoService, supportService });
-  const primeService = createPrimeService({ store, fareService, demoService, prime: config.prime, logger, now: demoClock });
+  const primeService = createPrimeService({ store, fareService, demoService, prime: config.prime, cancellation: config.cancellation, logger, now: demoClock });
   const controllers = createControllers({
     rideService, driverService, placesService, activityService, trackingService, safetyService, supportService, adminService,
     primeService, store,

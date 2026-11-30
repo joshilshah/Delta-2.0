@@ -137,7 +137,8 @@ describe('Delta Prime', () => {
     ride = (await call('GET', '/api/prime/ride', a)).body;
     assert.equal(ride.trip.status, 'boarding');
     assert.ok(ride.trip.driver.phone);
-    assert.equal((await call('DELETE', `/api/prime/bookings/${ride.booking.id}`, a)).status, 409, 'too late to cancel at the hub');
+    const atHub = (await call('GET', `/api/prime/bookings/${ride.booking.id}/cancellation`, a)).body.cancellation;
+    assert.deepEqual([atHub.fee, atHub.reason], [42, 'arrived'], 'cancelling with the car at the hub costs 20% of the ₹211 seat');
 
     await call('POST', `/api/prime/driver/trips/${tripId}/action`, pro, { action: 'start' });
     const [first, second] = (await call('GET', '/api/prime/driver/trip', pro)).body.trip.stops;
@@ -159,6 +160,33 @@ describe('Delta Prime', () => {
     const { rows: [t] } = await db.query('select status from public.prime_trips where id=$1', [r.body.trip.id]);
     assert.equal(t.status, 'cancelled');
     assert.equal((await call('GET', '/api/prime/ride', a)).body.trip, null);
+  });
+
+  test('cancellation fee: free until the chauffeur has driven 1.5 km towards the hub, then 20% of the seat', async () => {
+    const a = await member();
+    const b = await member();
+    const tripId = (await book(a, ITPL, 8)).body.trip.id;
+    await book(b, ITPL_GATE, 8, tripId);
+    const pro = await createUser(db, { role: 'driver', vehicle: 'BMW 5 Series' });
+    await db.query(`update public.drivers set tier='premium' where id=$1`, [pro.driverId]);
+    await placeDriver(db, pro.driverId, { lat: 12.95, lng: 77.63 });
+    await prime.tick();
+    const mine = (await call('GET', '/api/prime/ride', a)).body;
+    assert.equal(mine.trip.status, 'confirmed');
+    const quote = async () => (await call('GET', `/api/prime/bookings/${mine.booking.id}/cancellation`, a)).body.cancellation;
+
+    await placeDriver(db, pro.driverId, { lat: 12.95 - 0.009, lng: 77.63 }); // ~1 km driven
+    assert.equal((await quote()).fee, 0, 'free under 1.5 km');
+    await placeDriver(db, pro.driverId, { lat: 12.95 - 0.018, lng: 77.63 }); // ~2 km driven
+    assert.deepEqual([(await quote()).fee, (await quote()).reason], [42, 'driven']);
+
+    const del = await call('DELETE', `/api/prime/bookings/${mine.booking.id}`, a);
+    assert.equal(del.status, 200);
+    assert.equal(del.body.cancellation_fee, 42);
+    const { rows: [row] } = await db.query('select status, cancellation_fee from public.prime_bookings where id=$1', [mine.booking.id]);
+    assert.deepEqual([row.status, Number(row.cancellation_fee)], ['cancelled', 42]);
+    const { rows: [trip] } = await db.query('select status from public.prime_trips where id=$1', [tripId]);
+    assert.equal(trip.status, 'confirmed', 'the other rider still has the car');
   });
 
   test('demo: searches get sample co-riders; an autopilot premium car runs a joined trip end to end', async () => {

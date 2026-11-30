@@ -19,6 +19,10 @@ For senior professionals living in premium residences: one premium car from home
 - **Ride**: a premium driver is assigned 10 min before departure → arrives at the hub → everyone boards → drop-offs in route order, live on the map. Premium drivers get a Prime card in their cockpit with each step.
 - **Why it isn't just a feature**: the whole Prime fleet is premium and operates only where premium members live; members are verified so co-riders are predictable.
 
+## Cancellation fee
+
+Cancelling is free until the driver has **arrived** or has **driven at least 1.5 km towards the rider** (measured from the tracked path since they accepted). After that, the rider pays **20% of the fare**, or 20% of the seat price for a Prime seat (the car waiting at the hub counts as arrived). The rider sees the exact fee before confirming, and the driver keeps it: it shows in their Earnings and on the trip details. A driver cancelling never charges the rider. Tune with `CANCEL_FEE_PERCENT` and `CANCEL_FREE_KM`.
+
 ## Rider app
 
 | Tab | Path | What's there |

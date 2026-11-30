@@ -6,6 +6,7 @@ import { AlertBanner, SafetySheet, useRideAlerts } from './Safety.jsx';
 import { api } from '../services/api.js';
 import { useCountdown, useLive, useNow } from '../hooks/useLive.js';
 import { inr } from '../lib/format.js';
+import { cancelledLine, confirmCancellation } from '../lib/cancellation.js';
 import { Alert, Avatar, Plate, SkeletonCard, Spinner, StatusBadge } from './ui.jsx';
 import { ContactCard, FareTicket, Route, Timeline, TripStats } from './RideParts.jsx';
 import CanvasLayout, { useSheetOffset } from './CanvasLayout.jsx';
@@ -55,7 +56,7 @@ function copyFor(ride) {
       : ['', name, ' is on the way', 'Heading to your pickup point now.'];
     case 'in_progress': return ['You’re', 'on your way', '', 'Sit back. The map follows your driver.'];
     case 'completed': return ['You’ve', 'arrived', '', `Estimated fare ${inr(ride.estimated_fare)}. Thanks for riding with Delta.`];
-    case 'cancelled': return ['Ride', 'cancelled', '', `Cancelled by ${ride.cancelled_by === 'driver' ? 'the driver' : 'you'}. Nothing was charged.`];
+    case 'cancelled': return ['Ride', 'cancelled', '', cancelledLine(ride, 'passenger')];
     case 'unmatched': return ['No drivers', 'nearby', '', 'No eligible driver accepted within 10 km. Nothing was charged.'];
     default: return ['Your', 'ride', '', ''];
   }
@@ -98,7 +99,11 @@ function useCancel(ride, onDone) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
   async function cancel() {
-    if (!window.confirm('Cancel this ride?')) return;
+    // Before a driver is assigned there is never a fee; afterwards, show the rider what cancelling would cost.
+    const ok = ride.status === 'accepted'
+      ? await confirmCancellation(() => api.cancellationQuote(ride.id))
+      : window.confirm('Cancel this ride?');
+    if (!ok) return;
     setBusy(true);
     setError(null);
     try { onDone((await api.cancelRide(ride.id)).ride); } catch (e) { setError(e.message); onDone(null); } finally { setBusy(false); }

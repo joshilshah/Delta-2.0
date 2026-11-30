@@ -107,7 +107,7 @@ export default function DriverEarnings() {
                     <Link to={`/driver/trips/${t.id}`} className="flex items-center gap-4 px-4 py-3.5 transition hover:bg-surface-2">
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-sm font-medium">{short(t.pickup_address)} → {short(t.destination_address)}</p>
-                        <p className="text-xs text-muted">{new Date(t.completed_at).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' })} · {km(t.distance_km)}</p>
+                        <p className="text-xs text-muted">{new Date(t.completed_at).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' })} · {t.kind === 'cancellation_fee' ? 'Cancellation fee (rider cancelled late)' : km(t.distance_km)}</p>
                       </div>
                       <p className="num shrink-0 font-semibold">{inr(t.fare)}</p>
                     </Link>

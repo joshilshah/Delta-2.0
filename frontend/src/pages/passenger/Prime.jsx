@@ -9,6 +9,7 @@ import { useToast } from '../../components/Toast.jsx';
 import { Alert, Avatar, Plate, SkeletonCard, Spinner } from '../../components/ui.jsx';
 import { celebrate } from '../../lib/celebrate.js';
 import { inr } from '../../lib/format.js';
+import { confirmCancellation } from '../../lib/cancellation.js';
 import { useLive } from '../../hooks/useLive.js';
 import { api } from '../../services/api.js';
 
@@ -244,9 +245,16 @@ function LiveTrip({ ride, onChanged }) {
     completed: 'You’ve arrived',
   }[trip.status];
   async function cancel() {
-    if (!window.confirm('Cancel your Prime seat?')) return;
+    const ok = trip.driver
+      ? await confirmCancellation(() => api.prime.cancellationQuote(booking.id), { what: 'Prime seat', who: 'chauffeur', priceLabel: 'seat price' })
+      : window.confirm('Cancel your Prime seat? It’s free until a car is on its way.');
+    if (!ok) return;
     setBusy(true);
-    try { await api.prime.cancel(booking.id); toast({ title: 'Seat cancelled' }); onChanged(); } catch (e) { toast({ tone: 'warn', title: 'Couldn’t cancel', body: e.message }); } finally { setBusy(false); }
+    try {
+      const r = await api.prime.cancel(booking.id);
+      toast({ title: 'Seat cancelled', body: r.cancellation_fee ? `A ${inr(r.cancellation_fee)} cancellation fee applies; it goes to your chauffeur.` : 'Nothing was charged.' });
+      onChanged();
+    } catch (e) { toast({ tone: 'warn', title: 'Couldn’t cancel', body: e.message }); } finally { setBusy(false); }
   }
   return (
     <section className="space-y-5">
@@ -293,7 +301,7 @@ function LiveTrip({ ride, onChanged }) {
           <span className="num font-semibold">{inr(booking.seat_price)}</span>
         </div>
       </div>
-      {booking.status === 'booked' && ['forming', 'confirmed'].includes(trip.status) && (
+      {booking.status === 'booked' && ['forming', 'confirmed', 'boarding'].includes(trip.status) && (
         <button className="btn-danger w-full" disabled={busy} onClick={cancel}><X className="h-4 w-4" aria-hidden />Cancel my seat</button>
       )}
       {trip.status === 'completed' && <button className="btn-primary w-full" onClick={onChanged}>Plan my next Prime ride <ArrowRight className="h-4 w-4" aria-hidden /></button>}

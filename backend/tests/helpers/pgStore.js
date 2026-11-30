@@ -81,6 +81,10 @@ export function createPgStore(db) {
     listCompletedForDriver: (did, since) => q(
       `select id, completed_at, estimated_fare, distance_km, duration_minutes, pickup_address, destination_address
          from public.rides where driver_id=$1 and status='completed' and completed_at >= $2 order by completed_at desc`, [did, since]),
+    listCancellationFeesForDriver: (did, since) => q(
+      `select id, cancelled_at, cancellation_fee, pickup_address, destination_address
+         from public.rides where driver_id=$1 and status='cancelled' and cancellation_fee > 0
+          and ($2::timestamptz is null or cancelled_at >= $2) order by cancelled_at desc`, [did, since]),
     async driverAllTimeTotals(did) {
       const r = await one(`select count(*)::int trips, coalesce(sum(estimated_fare),0)::float fare, coalesce(sum(distance_km),0)::float distance_km
                              from public.rides where driver_id=$1 and status='completed'`, [did]);
@@ -144,7 +148,7 @@ export function createPgStore(db) {
     markUnmatched: (rid) => fn('public.mark_ride_unmatched($1)', [rid]),
     startRide: (rid, did) => fn('public.start_ride($1,$2)', [rid, did]),
     completeRide: (rid, did) => fn('public.complete_ride($1,$2)', [rid, did]),
-    cancelRide: (rid, role, actor) => fn('public.cancel_ride($1,$2,$3)', [rid, role, actor]),
+    cancelRide: (rid, role, actor, fee = 0) => fn('public.cancel_ride($1,$2,$3,$4)', [rid, role, actor, fee]),
     async listStalledRideIds(olderThanSeconds) {
       const rows = await q(
         `select r.id from public.rides r

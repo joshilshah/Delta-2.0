@@ -52,6 +52,12 @@ export function loadConfig(env = process.env) {
     },
     support: { triageAfterSeconds: num(env.SUPPORT_TRIAGE_SECONDS, 60) },
 
+    // Cancellation fee: rider cancels after the driver arrived or drove CANCEL_FREE_KM towards them (services/cancellationPolicy.js).
+    cancellation: {
+      percent: num(env.CANCEL_FEE_PERCENT, 20),
+      freeKm: num(env.CANCEL_FREE_KM, 1.5),
+    },
+
     // Delta Prime (premium shared commutes). PRIME_AUTO_APPROVE=on approves senior roles instantly (demos).
     prime: {
       autoApprove: env.PRIME_AUTO_APPROVE === 'on',
