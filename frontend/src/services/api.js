@@ -96,6 +96,7 @@ export const api = {
     cancel: (bookingId) => request('DELETE', `/prime/bookings/${bookingId}`),
     cancellationQuote: (bookingId) => request('GET', `/prime/bookings/${bookingId}/cancellation`),
     ride: () => request('GET', '/prime/ride'),
+    share: (bookingId) => request('POST', `/prime/bookings/${bookingId}/shares`),
     history: () => request('GET', '/prime/history'),
     driverTrip: () => request('GET', '/prime/driver/trip'),
     driverAction: (tripId, action, bookingId, pin) => request('POST', `/prime/driver/trips/${tripId}/action`, { action, ...(bookingId ? { booking_id: bookingId } : {}), ...(pin ? { pin } : {}) }),

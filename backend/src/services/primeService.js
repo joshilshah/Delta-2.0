@@ -379,6 +379,61 @@ export function createPrimeService({ store, fareService, demoService, prime = {}
     return { booking: null, trip: null };
   }
 
+  // ---------------- live trip links (trusted contacts follow one rider's seat) ----------------
+  /** The rider's own seat, shareable once a chauffeur is assigned and until they're dropped. */
+  async function shareableBooking(user, bookingId) {
+    const [b] = await store.listPrimeBookings({ id: bookingId, user_id: user.id }, { limit: 1 });
+    if (!b) throw new AppError(404, 'PRIME_BOOKING_NOT_FOUND', 'Booking not found.');
+    const trip = await store.getPrimeTrip(b.trip_id);
+    if (!ACTIVE_BOOKING.includes(b.status) || !LIVE_TRIP.includes(trip?.status)) {
+      throw new AppError(409, 'SHARE_UNAVAILABLE', 'You can share your Prime ride once your chauffeur is on the way.');
+    }
+    return b;
+  }
+
+  /**
+   * What someone holding the rider's link sees, in the same shape as a shared regular ride: the hub is the pickup,
+   * the rider's own drop-off is the destination. No co-rider names, no phone numbers; the live position only
+   * until this rider is dropped.
+   */
+  async function sharedSeatView(bookingId) {
+    const [b] = await store.listPrimeBookings({ id: bookingId }, { limit: 1 });
+    const trip = b && await store.getPrimeTrip(b.trip_id);
+    if (!trip) return null;
+    const [hub, [profile], seats] = await Promise.all([
+      hubById(trip.hub_id), store.listProfilesByIds([b.user_id]),
+      store.listPrimeBookings({ trip_id: trip.id, status: { in: ['booked', 'onboard', 'dropped'] } }),
+    ]);
+    const status = b.status === 'cancelled' || trip.status === 'cancelled' ? 'cancelled'
+      : b.status === 'dropped' || trip.status === 'completed' ? 'completed'
+        : b.status === 'onboard' ? 'in_progress'
+          : LIVE_TRIP.includes(trip.status) ? 'accepted' : 'requested';
+    const live = ['accepted', 'in_progress'].includes(status);
+    let driver = null;
+    if (trip.driver_id) {
+      const [d, loc] = await Promise.all([store.getDriverById(trip.driver_id), store.getDriverLocationRow(trip.driver_id).catch(() => null)]);
+      const [p] = d ? await store.listProfilesByIds([d.profile_id]) : [];
+      driver = d && {
+        name: p?.full_name, vehicle_model: d.vehicle_model, vehicle_registration: d.vehicle_registration, is_verified: Boolean(d.is_verified),
+        location: live && loc ? { latitude: loc.latitude, longitude: loc.longitude, updated_at: loc.updated_at } : null,
+      };
+    }
+    // Drops still ahead of this rider (closest to the hub first, as the chauffeur drives them).
+    const hubPt = pt(hub.latitude, hub.longitude);
+    const myKm = km(hubPt, pt(b.dropoff_latitude, b.dropoff_longitude));
+    const stopsBefore = status === 'in_progress'
+      ? seats.filter((s) => s.id !== b.id && s.status === 'onboard' && km(hubPt, pt(s.dropoff_latitude, s.dropoff_longitude)) < myKm).length : 0;
+    return {
+      status, passenger_name: profile?.full_name, driver,
+      pickup: { address: `${hub.name}, ${hub.area}`, latitude: hub.latitude, longitude: hub.longitude },
+      destination: { address: b.dropoff_label, latitude: b.dropoff_latitude, longitude: b.dropoff_longitude },
+      target: status === 'accepted' ? { kind: 'pickup', latitude: hub.latitude, longitude: hub.longitude } : { kind: 'destination', latitude: b.dropoff_latitude, longitude: b.dropoff_longitude },
+      stops_before: stopsBefore,
+      accepted_at: trip.confirmed_at, arrived_at: trip.status === 'boarding' || b.status !== 'booked' ? (trip.boarded_at ?? null) : null,
+      started_at: b.status === 'booked' ? null : trip.started_at, completed_at: b.dropped_at ?? trip.completed_at ?? null, cancelled_at: b.cancelled_at ?? trip.cancelled_at ?? null,
+    };
+  }
+
   async function history(user) {
     const bookings = await store.listPrimeBookings({ user_id: user.id }, { order: ['created_at', 'desc'], limit: 30 });
     const trips = bookings.length ? await store.listPrimeTrips({ id: { in: bookings.map((b) => b.trip_id) } }) : [];
@@ -627,6 +682,6 @@ export function createPrimeService({ store, fareService, demoService, prime = {}
 
   return {
     config: cfg, hubs: async () => ({ hubs: await store.listPrimeHubs() }), membership, apply, ensureDemoDriverTier, search, book, cancel, cancellationQuoteFor, myRide, history,
-    driverTrip, driverAction, tick, adminMembers, adminReview, adminTrips, quote,
+    driverTrip, driverAction, tick, adminMembers, adminReview, adminTrips, quote, shareableBooking, sharedSeatView,
   };
 }

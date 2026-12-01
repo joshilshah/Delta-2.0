@@ -25,6 +25,7 @@ Everything you need to run Delta on your own machine.
    | 8 | `supabase/migrations/20250101000008_prime.sql` | Delta Prime: premium driver tier, pickup hubs, memberships, shared trips and seats |
    | 9 | `supabase/migrations/20250101000009_cancellation_fee.sql` | Cancellation fee on late cancellations (rides and Prime seats) |
    | 10 | `supabase/migrations/20250101000010_ride_pins.sql` | Ride PINs: the driver enters the rider's 4-digit PIN to start; Prime riders board with their own PIN |
+   | 11 | `supabase/migrations/20250101000011_prime_trip_shares.sql` | Live trip links for Delta Prime seats, so riders can send their Prime ride to trusted contacts |
 
    **Shortcut for a brand-new project:** `supabase/setup_all.sql` contains all of the files above in order, so you can paste and run that one file instead. (It's generated from `supabase/migrations/`; edit those, not it.)
 

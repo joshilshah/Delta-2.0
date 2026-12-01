@@ -15,10 +15,11 @@ export function rememberedLink(rideId) {
   } catch { return null; }
 }
 
-export async function getTripLink(rideId) {
+/** `create` makes the link on the server: a regular ride by default, or a Prime seat (api.prime.share). */
+export async function getTripLink(rideId, create = api.createShare) {
   const known = rememberedLink(rideId);
   if (known) return known;
-  const { share } = await api.createShare(rideId);
+  const { share } = await create(rideId);
   const link = { id: share.id, url: shareUrl(share.token), expires_at: share.expires_at };
   try { sessionStorage.setItem(key(rideId), JSON.stringify(link)); } catch { /* storage unavailable */ }
   return link;
@@ -40,7 +41,7 @@ export const whatsappOf = (p = '') => {
 };
 
 /** The message contacts receive: who's driving, which car, and the live link. */
-export function tripMessage(ride, url) {
+export function tripMessage(ride, url, label = 'a Delta ride') {
   const car = ride.driver ? ` with ${ride.driver.name?.split(' ')[0] ?? 'my driver'} (${[ride.driver.vehicle_model, ride.driver.vehicle_registration].filter(Boolean).join(', ')})` : '';
-  return `I'm on a Delta ride${car}. Follow my trip live: ${url}`;
+  return `I'm on ${label}${car}. Follow my trip live: ${url}`;
 }

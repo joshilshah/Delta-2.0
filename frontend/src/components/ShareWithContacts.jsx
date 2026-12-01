@@ -15,21 +15,22 @@ const WhatsAppIcon = (props) => (
  * the live link filled in (all contacts at once by SMS, or one by one on WhatsApp / SMS). Delta never sends
  * messages itself. The link shows the car moving and the driver's first name and car, never phone numbers.
  * `variant="prompt"`: a card on the ride screen that folds away once sent. `variant="list"`: inside the Safety sheet.
+ * Prime seats pass `live`, `create` (api.prime.share) and `label`; `ride` is then { id: bookingId, driver }.
  */
-export default function ShareWithContacts({ ride, variant = 'prompt', onNavigate }) {
+export default function ShareWithContacts({ ride, variant = 'prompt', onNavigate, live, create, label }) {
   const { toast } = useToast();
   const [contacts, setContacts] = useState(null);
   const [busy, setBusy] = useState(null);
   const [sent, setSent] = useState(() => wasShared(ride.id));
-  const canShare = ['accepted', 'in_progress'].includes(ride.status);
+  const canShare = live ?? ['accepted', 'in_progress'].includes(ride.status);
 
   useEffect(() => { api.contacts().then((r) => setContacts(r.contacts)).catch(() => setContacts([])); }, []);
 
   async function open(kind, contact) {
     setBusy(contact?.id ?? kind);
     try {
-      const { url } = await getTripLink(ride.id);
-      const text = tripMessage(ride, url);
+      const { url } = await getTripLink(ride.id, create);
+      const text = tripMessage(ride, url, label);
       const body = encodeURIComponent(text);
       if (kind === 'whatsapp') window.open(`https://wa.me/${whatsappOf(contact.phone)}?text=${body}`, '_blank', 'noopener');
       else if (kind === 'sms') window.location.assign(`sms:${telOf(contact.phone)}?&body=${body}`);

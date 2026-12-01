@@ -11,6 +11,7 @@ import { celebrate } from '../../lib/celebrate.js';
 import { inr } from '../../lib/format.js';
 import { confirmCancellation } from '../../lib/cancellation.js';
 import PinCard from '../../components/PinCard.jsx';
+import ShareWithContacts from '../../components/ShareWithContacts.jsx';
 import { useLive } from '../../hooks/useLive.js';
 import { api } from '../../services/api.js';
 
@@ -298,6 +299,10 @@ function LiveTrip({ ride, onChanged }) {
       ) : (
         <div className="card flex items-center gap-3 text-sm text-muted"><Car className="h-5 w-5" aria-hidden />A premium car is assigned 10 minutes before departure.</div>
       )}
+
+      {/* Trusted contacts follow this rider's seat live: chauffeur on the way, at the hub, until their own drop-off. */}
+      <ShareWithContacts key={booking.id} ride={{ id: booking.id, driver: trip.driver }} create={api.prime.share} label="a Delta Prime ride"
+        live={['booked', 'onboard'].includes(booking.status) && ['confirmed', 'boarding', 'in_progress'].includes(trip.status)} />
 
       <div className="card space-y-3">
         <p className="font-semibold">Riding with</p>

@@ -40,7 +40,7 @@ export function createApp({
   const placesService = createPlacesService({ store });
   const activityService = createActivityService({ store });
   const supportService = createSupportService({ store, triageAfterSeconds: config.support?.triageAfterSeconds ?? 60 });
-  const safetyService = createSafetyService({ store, supportService });
+  const safetyService = createSafetyService({ store, supportService, prime: () => primeService });
   const adminService = createAdminService({ store, demoService, supportService });
   const primeService = createPrimeService({ store, fareService, demoService, prime: { minimumFare: config.pricing.minimumFare, ...config.prime }, cancellation: config.cancellation, logger, now: demoClock });
   const controllers = createControllers({

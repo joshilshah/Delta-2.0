@@ -192,6 +192,55 @@ describe('Delta Prime', () => {
     assert.ok(!JSON.stringify(ride.trip.stops).includes('@'), 'co-rider emails never shared');
   });
 
+  test('live trip link: a rider shares their own seat; contacts see the car until that rider is dropped, nothing private', async () => {
+    const a = await member();
+    const b = await member();
+    const pub = (token) => fetch(`${base}/api/public/share/${token}`).then(async (r) => ({ status: r.status, body: await r.json() }));
+    const tripId = (await book(a, ITPL, 8)).body.trip.id;
+    await book(b, ITPL_GATE, 8, tripId);
+    const mineA = (await call('GET', '/api/prime/ride', a)).body.booking.id;
+    assert.equal((await call('POST', `/api/prime/bookings/${mineA}/shares`, a)).body.error.code, 'SHARE_UNAVAILABLE', 'no link before a chauffeur is assigned');
+    const pro = await createUser(db, { role: 'driver', name: 'Ravi Kumar', vehicle: 'BMW 5 Series' });
+    await db.query(`update public.drivers set tier='premium' where id=$1`, [pro.driverId]);
+    await placeDriver(db, pro.driverId, { lat: 12.935, lng: 77.63 });
+    await prime.tick();
+
+    assert.equal((await call('POST', `/api/prime/bookings/${mineA}/shares`, b)).status, 404, 'only your own seat');
+    const made = await call('POST', `/api/prime/bookings/${mineA}/shares`, a);
+    assert.equal(made.status, 201);
+    const { token, id: shareId } = made.body.share;
+    let seen = (await pub(token)).body.trip;
+    assert.deepEqual([seen.kind, seen.status, seen.eta.target], ['prime', 'accepted', 'pickup']);
+    assert.equal(seen.driver.first_name, 'Ravi');
+    assert.ok(seen.driver.location, 'live car position while heading to the hub');
+    assert.match(seen.pickup.address, /Koramangala/);
+    assert.equal(seen.destination.address, ITPL.address);
+    const text = JSON.stringify(seen);
+    assert.ok(!/@|\+91|phone/.test(text), 'no emails or phone numbers');
+    assert.ok(!text.includes(b.name), 'no co-rider names');
+
+    const act = (body) => call('POST', `/api/prime/driver/trips/${tripId}/action`, pro, body);
+    await act({ action: 'arrive' });
+    assert.ok((await pub(token)).body.trip.arrived_at, 'car at the hub');
+    for (const u of [a, b]) {
+      const r = (await call('GET', '/api/prime/ride', u)).body;
+      await act({ action: 'board', booking_id: r.booking.id, pin: r.booking.board_pin });
+    }
+    await act({ action: 'start' });
+    seen = (await pub(token)).body.trip;
+    assert.deepEqual([seen.status, seen.eta.target, seen.stops_before], ['in_progress', 'destination', 1], 'the nearer drop-off comes first');
+    const [first, second] = (await call('GET', '/api/prime/driver/trip', pro)).body.trip.stops;
+    await act({ action: 'drop', booking_id: first.booking_id });
+    assert.equal((await pub(token)).body.trip.stops_before, 0);
+    await act({ action: 'drop', booking_id: second.booking_id });
+    seen = (await pub(token)).body.trip;
+    assert.equal(seen.status, 'completed');
+    assert.equal(seen.driver.location, null, 'no live position after the rider is dropped');
+
+    assert.equal((await call('DELETE', `/api/shares/${shareId}`, a)).status, 200);
+    assert.equal((await pub(token)).status, 404, 'turned-off links show nothing');
+  });
+
   test('boarding PINs: a wrong PIN is refused; a rider who never boards is a no-show (20% fee)', async () => {
     const a = await member();
     const b = await member();

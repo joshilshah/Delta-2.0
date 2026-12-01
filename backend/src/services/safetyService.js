@@ -14,7 +14,7 @@ const alertView = (a) => ({
 });
 
 /** Emergency contacts, trip sharing links and trip-monitoring alerts. */
-export function createSafetyService({ store, supportService }) {
+export function createSafetyService({ store, supportService, prime = () => null }) {
   async function passengerRide(user, rideId) {
     const ride = await store.getRide(rideId);
     if (!ride || user.role !== 'passenger' || ride.passenger_id !== user.id) throw new AppError(404, 'RIDE_NOT_FOUND', 'Ride not found.');
@@ -56,6 +56,14 @@ export function createSafetyService({ store, supportService }) {
       const share = await store.insertTripShare({ ride_id: ride.id, created_by: user.id, token_hash: hash(token), expires_at: expires });
       return { share: { id: share.id, token, expires_at: share.expires_at } };
     },
+    /** Same kind of link for the rider's own Delta Prime seat (needs migration 11). */
+    async createPrimeShare(user, bookingId) {
+      const b = await prime().shareableBooking(user, bookingId);
+      const token = randomBytes(24).toString('base64url');
+      const expires = new Date(Date.now() + SHARE_HOURS * 3600 * 1000).toISOString();
+      const share = await store.insertTripShare({ prime_booking_id: b.id, created_by: user.id, token_hash: hash(token), expires_at: expires });
+      return { share: { id: share.id, token, expires_at: share.expires_at } };
+    },
     async listShares(user, rideId) {
       await passengerRide(user, rideId);
       return { shares: await store.listTripShares(rideId, user.id) };
@@ -75,6 +83,18 @@ export function createSafetyService({ store, supportService }) {
       if (!/^[A-Za-z0-9_-]{20,64}$/.test(token ?? '')) throw gone;
       const share = await store.getTripShareByHash(hash(token));
       if (!share || share.revoked_at || new Date(share.expires_at) <= new Date()) throw gone;
+      if (share.prime_booking_id) {
+        const seat = await prime()?.sharedSeatView(share.prime_booking_id);
+        if (!seat) throw gone;
+        const { passenger_name: who, driver: d, target, ...rest } = seat;
+        const loc = d?.location;
+        return {
+          kind: 'prime', ...rest, passenger_first_name: firstName(who),
+          driver: d ? { first_name: firstName(d.name), vehicle_model: d.vehicle_model, vehicle_registration: d.vehicle_registration, is_verified: d.is_verified, location: loc } : null,
+          eta: loc ? { target: target.kind, ...estimateEta(loc, target), source: 'estimate' } : null,
+          link_expires_at: share.expires_at,
+        };
+      }
       const ride = await store.getRide(share.ride_id);
       if (!ride) throw gone;
       const { passenger, driver } = await store.getRideParties(ride);
@@ -84,7 +104,7 @@ export function createSafetyService({ store, supportService }) {
         ? { latitude: ride.pickup_latitude, longitude: ride.pickup_longitude }
         : { latitude: ride.destination_latitude, longitude: ride.destination_longitude };
       return {
-        status: ride.status,
+        kind: 'ride', status: ride.status,
         passenger_first_name: firstName(passenger?.full_name),
         pickup: { address: ride.pickup_address, latitude: ride.pickup_latitude, longitude: ride.pickup_longitude },
         destination: { address: ride.destination_address, latitude: ride.destination_latitude, longitude: ride.destination_longitude },

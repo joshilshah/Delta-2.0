@@ -80,6 +80,7 @@ export function createControllers({
     async addContact(req, res) { res.status(201).json(await safetyService.addContact(req.user, parse(contactSchema, req.body))); },
     async updateContact(req, res) { res.json(await safetyService.updateContact(req.user, id(req), parse(contactUpdateSchema, req.body))); },
     async deleteContact(req, res) { res.json(await safetyService.removeContact(req.user, id(req))); },
+    async createPrimeShare(req, res) { res.status(201).json(await safetyService.createPrimeShare(req.user, id(req))); },
     async createShare(req, res) { res.status(201).json(await safetyService.createShare(req.user, id(req))); },
     async listShares(req, res) { res.json(await safetyService.listShares(req.user, id(req))); },
     async revokeShare(req, res) { res.json(await safetyService.revokeShare(req.user, id(req))); },
