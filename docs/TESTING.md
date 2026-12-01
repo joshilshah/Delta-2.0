@@ -35,7 +35,7 @@ Needs migration 8, `npm run seed:demo` (adds the premium cars and fictional samp
 1. Sign in as `passenger@demo.ridehail.test` (already an approved Prime member) and open the **Prime** tab.
 2. Keep the hub (Raheja Residency, Koramangala), pick **Embassy Golf Links**, choose **Leave now**, tap **Find co-riders**.
 3. Show the price card (seat vs regular cab vs private premium car) and the matched rides: who you'd ride with (title, company) and *why* (time, route, shared industry and interests).
-4. **Join** a ride. A premium car (Mercedes-Benz E-Class or BMW 5 Series, autopilot) is assigned, drives to the hub (~40 s), everyone boards, then drop-offs happen in route order (~1-2 min), live on the map.
+4. **Join** a ride (or start a new one, at any departure time). In demo mode a premium car (Mercedes-Benz E-Class or BMW 5 Series, autopilot) is assigned **at once**, not 10 minutes before departure: it reaches the hub in ~15 s, everyone boards, and drop-offs happen in route order. The whole trip takes about a minute, live on the map; the screen refreshes every 1.5 s. (With demo mode off, real rides keep the 10-minute schedule.)
 5. To show applying: sign up a new rider, open **Prime**, apply as a CXO (instant with `PRIME_AUTO_APPROVE=on`) or as a senior manager (lands in **Admin → Prime** for review).
 
 ## Investor demo (one window, autopilot)

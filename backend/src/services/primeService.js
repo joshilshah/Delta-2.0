@@ -42,6 +42,8 @@ export function createPrimeService({ store, fareService, demoService, prime = {}
     assignLeadMin: 10,
     autoApprove: false,
     autopilotEmails: ['driver4@demo.ridehail.test', 'driver5@demo.ridehail.test'],
+    // Demo autopilot pace (demo mode only): to the hub, boarding, and the drive (per km, clamped).
+    demoPace: { toHubMs: 12_000, boardMs: 6_000, perKmMs: 4_000, minTripMs: 20_000, maxTripMs: 35_000 },
     // Sample co-riders for demos: the seeded fictional executives exec1..exec6@demo.ridehail.test only.
     sampleRider: /^exec\d+@demo\.ridehail\.test$/,
     ...prime,
@@ -423,10 +425,11 @@ export function createPrimeService({ store, fareService, demoService, prime = {}
   }
   const bearingFor = (id) => [...id].reduce((a, c) => a + c.charCodeAt(0), 0) % 360;
 
-  async function pickDriver(hub) {
+  /** `demoOnly`: skip real chauffeurs (an early demo assignment must never pull a real driver ahead of schedule). */
+  async function pickDriver(hub, { demoOnly = false } = {}) {
     const busyPrime = new Set((await store.listPrimeTrips({ status: { in: LIVE_TRIP } }, { limit: 200 })).map((t) => t.driver_id));
     const auto = await autopilotDrivers();
-    const premium = (await store.listDriversWhere({ tier: 'premium', is_online: true }))
+    const premium = demoOnly ? [] : (await store.listDriversWhere({ tier: 'premium', is_online: true }))
       .filter((d) => !busyPrime.has(d.id) && !auto.some((a) => a.id === d.id));
     const locs = await store.listDriverLocations(premium.map((d) => d.id));
     const hubPt = pt(hub.latitude, hub.longitude);
@@ -449,10 +452,10 @@ export function createPrimeService({ store, fareService, demoService, prime = {}
     const move = (p) => store.upsertDriverLocation(trip.driver_id, p.latitude, p.longitude);
     if (trip.status === 'confirmed') {
       const start = offsetKm(hubPt, 1.2, bearingFor(trip.id));
-      const f = (t - ms(trip.confirmed_at)) / 40_000; // ~40 s to the hub in demo
+      const f = (t - ms(trip.confirmed_at)) / cfg.demoPace.toHubMs;
       if (f >= 1) { await move(hubPt); await advanceTrip(trip, 'arrive'); } else await move(lerp(start, hubPt, Math.max(0, f)));
     } else if (trip.status === 'boarding') {
-      if (t - ms(trip.boarded_at) >= 15_000) await advanceTrip(trip, 'start');
+      if (t - ms(trip.boarded_at) >= cfg.demoPace.boardMs) await advanceTrip(trip, 'start');
     } else if (trip.status === 'in_progress') {
       const stops = (await store.listPrimeBookings({ trip_id: trip.id, status: { in: ['onboard', 'dropped'] } }))
         .sort((a, b) => km(hubPt, pt(a.dropoff_latitude, a.dropoff_longitude)) - km(hubPt, pt(b.dropoff_latitude, b.dropoff_longitude)));
@@ -460,7 +463,7 @@ export function createPrimeService({ store, fareService, demoService, prime = {}
       const path = [hubPt, ...stops.map((b) => pt(b.dropoff_latitude, b.dropoff_longitude))];
       const legs = path.slice(1).map((p, i) => km(path[i], p));
       const total = legs.reduce((a, b) => a + b, 0) || 0.01;
-      const dur = clamp(total * 9_000, 45_000, 120_000); // demo speed: ~9 s per km
+      const dur = clamp(total * cfg.demoPace.perKmMs, cfg.demoPace.minTripMs, cfg.demoPace.maxTripMs);
       let along = clamp((t - ms(trip.started_at)) / dur, 0, 1) * total;
       let i = 0;
       while (i < legs.length - 1 && along > legs[i]) { along -= legs[i]; i += 1; }
@@ -481,6 +484,8 @@ export function createPrimeService({ store, fareService, demoService, prime = {}
     const t = now();
     const at = new Date(t).toISOString();
     const open = await store.listPrimeTrips({ status: { in: OPEN_TRIP } }, { limit: 200 });
+    // Demo mode: a ride with a real member gets its demo car straight away instead of 10 minutes before departure.
+    const demo = Boolean(await demoService?.isEnabled?.());
     for (const trip of open) {
       const active = await store.listPrimeBookings({ trip_id: trip.id, status: { in: ACTIVE_BOOKING } });
       const stale = trip.status === 'forming' && t > ms(trip.departure_at) + 15 * 60_000;
@@ -489,7 +494,8 @@ export function createPrimeService({ store, fareService, demoService, prime = {}
         await store.updatePrimeTrip(trip.id, { status: { in: OPEN_TRIP } }, { status: 'cancelled', cancelled_at: at });
         continue;
       }
-      if (trip.status === 'forming' && t >= ms(trip.departure_at) - cfg.assignLeadMin * 60_000) {
+      const due = t >= ms(trip.departure_at) - cfg.assignLeadMin * 60_000;
+      if (trip.status === 'forming' && (due || demo)) {
         // Demo sample rides only get a car once a real member has joined; otherwise they quietly expire.
         if (trip.is_demo) {
           const riders = await store.listProfilesByIds(active.map((b) => b.user_id));
@@ -502,10 +508,11 @@ export function createPrimeService({ store, fareService, demoService, prime = {}
           }
         }
         const hub = await hubById(trip.hub_id);
-        const pick = await pickDriver(hub);
+        const pick = await pickDriver(hub, { demoOnly: !due }); // early (demo) assignment only ever uses demo cars
         if (!pick) continue;
         const assigned = await store.updatePrimeTrip(trip.id, { status: 'forming', driver_id: { is: null } },
-          { status: 'confirmed', driver_id: pick.driver.id, confirmed_at: at }).catch(() => null); // unique index guards double-assigning a driver
+          // An early demo assignment leaves now, so the times shown match what happens.
+          { status: 'confirmed', driver_id: pick.driver.id, confirmed_at: at, ...(due ? {} : { departure_at: at }) }).catch(() => null); // unique index guards double-assigning a driver
         if (assigned && pick.autopilot) {
           const start = offsetKm(pt(hub.latitude, hub.longitude), 1.2, bearingFor(trip.id));
           await store.setDriverOnline(pick.driver.id, true);
@@ -521,7 +528,7 @@ export function createPrimeService({ store, fareService, demoService, prime = {}
         }
       }
     }
-    if (await demoService?.isEnabled?.()) {
+    if (demo) {
       const auto = await autopilotDrivers();
       if (auto.length) {
         const live = await store.listPrimeTrips({ driver_id: { in: auto.map((d) => d.id) }, status: { in: LIVE_TRIP } }, { limit: 20 });

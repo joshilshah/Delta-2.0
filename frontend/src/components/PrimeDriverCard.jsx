@@ -15,7 +15,7 @@ const shortPlace = (s = '') => s.split(',')[0];
  */
 export default function PrimeDriverCard() {
   const { toast } = useToast();
-  const { data, error, refresh, setData } = useLive(() => api.prime.driverTrip().then((r) => r.trip), { intervalMs: 4000 });
+  const { data, error, refresh, setData } = useLive(() => api.prime.driverTrip().then((r) => r.trip), { intervalMs: 2000 });
   const [busy, setBusy] = useState(null);
   const trip = data;
 

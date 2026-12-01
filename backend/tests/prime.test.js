@@ -217,4 +217,26 @@ describe('Delta Prime', () => {
     assert.ok(ride.trip.stops.every((s) => s.status === 'dropped'));
     assert.equal((await db.query('select is_online from public.drivers where id=$1', [auto.driverId])).rows[0].is_online, false, 'autopilot car goes off duty');
   });
+
+  test('demo: a ride booked for later gets a demo car at once and runs in about a minute; real chauffeurs keep the schedule', async () => {
+    const auto = await createUser(db, { role: 'driver', email: 'driver5@demo.ridehail.test', vehicle: 'Mercedes-Benz E-Class (demo)' });
+    await db.query(`update public.drivers set tier='premium' where id=$1`, [auto.driverId]);
+    const real = await createUser(db, { role: 'driver', vehicle: 'Audi A6' }); // a real premium chauffeur, online
+    await db.query(`update public.drivers set tier='premium' where id=$1`, [real.driverId]);
+    await placeDriver(db, real.driverId, { lat: 12.93, lng: 77.628 });
+
+    const me = await member();
+    const booked = await book(me, ITPL, 120); // two hours ahead
+    assert.equal(booked.status, 201);
+    await prime.tick();
+    let ride = (await call('GET', '/api/prime/ride', me)).body;
+    assert.equal(ride.trip.status, 'confirmed', 'assigned now, not 10 minutes before departure');
+    assert.match(ride.trip.driver.vehicle_model, /\(demo\)$/, 'the early car is a demo car, never the real chauffeur');
+    assert.notEqual(ride.trip.driver.vehicle_model, 'Audi A6');
+    assert.ok(Math.abs(new Date(ride.trip.departure_at) - clock) < 5_000, 'departure moves to now');
+
+    for (const step of [13_000, 7_000, 36_000]) { clock += step; await prime.tick(); }
+    ride = (await call('GET', '/api/prime/ride', me)).body;
+    assert.equal(ride.trip.status, 'completed', 'the whole demo trip takes under a minute');
+  });
 });

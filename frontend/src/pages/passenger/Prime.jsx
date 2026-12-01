@@ -321,7 +321,11 @@ function LiveTrip({ ride, onChanged }) {
 export default function Prime() {
   const hubs = useLive(() => api.prime.hubs().then((r) => r.hubs), { intervalMs: 600_000 });
   const mem = useLive(() => api.prime.membership().then((r) => r.member), { intervalMs: 30_000 });
-  const ride = useLive(() => api.prime.ride(), { intervalMs: 3000, enabled: mem.data?.status === 'approved' });
+  // While a ride is live, refresh every 1.5 s so each step (car assigned → at the hub → on the way → arrived)
+  // shows up straight away; otherwise every 3 s.
+  const [liveTrip, setLiveTrip] = useState(false);
+  const ride = useLive(() => api.prime.ride().then((r) => { setLiveTrip(['forming', 'confirmed', 'boarding', 'in_progress'].includes(r?.trip?.status)); return r; }),
+    { intervalMs: liveTrip ? 1500 : 3000, enabled: mem.data?.status === 'approved' });
   const [editing, setEditing] = useState(false);
   const [dismissed, setDismissed] = useState(null);
   const member = mem.data;
