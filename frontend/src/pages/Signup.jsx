@@ -6,6 +6,8 @@ import RolePicker from '../components/RolePicker.jsx';
 import EmailCodeStep from '../components/EmailCodeStep.jsx';
 import { Alert, PasswordInput, Spinner } from '../components/ui.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
+import PhoneInput from '../components/PhoneInput.jsx';
+import { MOBILE_ERROR, formatMobile, isMobile } from '../lib/phone.js';
 import { continueLabel, isSafeNext, loginTo, rememberNext } from '../lib/intent.js';
 
 export default function Signup() {
@@ -27,7 +29,7 @@ export default function Signup() {
   function validate() {
     if (form.full_name.trim().length < 2) return 'Please enter your full name.';
     if (form.password.length < 8) return 'Password must be at least 8 characters.';
-    if (!/^\+?[\d\s()-]{7,20}$/.test(form.phone.trim())) return 'Enter a valid phone number (7–20 digits).';
+    if (!isMobile(form.phone)) return MOBILE_ERROR;
     if (isDriver && (!form.vehicle_model.trim() || !form.vehicle_registration.trim())) {
       return 'Vehicle model and registration number are required for drivers.';
     }
@@ -41,7 +43,7 @@ export default function Signup() {
     setBusy(true);
     setError(null);
     const { data, error: err } = await signUp({
-      ...form, email: form.email.trim(), full_name: form.full_name.trim(), phone: form.phone.trim(),
+      ...form, email: form.email.trim(), full_name: form.full_name.trim(), phone: formatMobile(form.phone),
       vehicle_model: form.vehicle_model.trim(), vehicle_registration: form.vehicle_registration.trim().toUpperCase(),
     });
     setBusy(false);
@@ -72,7 +74,7 @@ export default function Signup() {
         <div><label className="label" htmlFor="name">Full name</label><input id="name" required className="input" autoComplete="name" value={form.full_name} onChange={set('full_name')} /></div>
         <div className="grid gap-5 sm:grid-cols-2">
           <div><label className="label" htmlFor="email">Email</label><input id="email" type="email" required className="input" autoComplete="email" value={form.email} onChange={set('email')} /></div>
-          <div><label className="label" htmlFor="phone">Phone</label><input id="phone" type="tel" required className="input" autoComplete="tel" placeholder="+91 …" value={form.phone} onChange={set('phone')} /></div>
+          <div><label className="label" htmlFor="phone">Phone</label><PhoneInput id="phone" required value={form.phone} onChange={(phone) => setForm({ ...form, phone })} /></div>
         </div>
         <div><label className="label" htmlFor="password">Password</label><PasswordInput id="password" required minLength={8} autoComplete="new-password" value={form.password} onChange={set('password')} />
           <p className="mt-1 text-xs text-muted">At least 8 characters.</p></div>

@@ -19,9 +19,15 @@ export const availabilitySchema = z.object({ is_online: z.boolean() });
 
 export const locationUpdateSchema = z.object({ latitude: coord(-90, 90), longitude: coord(-180, 180) });
 
+/** A 10-digit Indian mobile (an optional +91 / 0 prefix is fine), stored as "+91 98450 12345". */
+const mobile = z.string().trim()
+  .transform((v) => { const d = v.replace(/[\s()-]/g, ''); return /^(\+91|91|0)?[6-9]\d{9}$/.test(d) ? d.slice(-10) : null; })
+  .refine((d) => d !== null, 'Enter a 10-digit mobile number')
+  .transform((d) => `+91 ${d.slice(0, 5)} ${d.slice(5)}`);
+
 export const onboardingSchema = z.object({
   role: z.enum(['passenger', 'driver']),
-  phone: z.string().trim().regex(/^\+?[\d\s()-]{7,20}$/, 'Enter a valid phone number'),
+  phone: mobile,
   vehicle_model: z.string().trim().min(1).max(80).optional(),
   vehicle_registration: z.string().trim().min(1).max(20).optional(),
 }).refine((v) => v.role !== 'driver' || (v.vehicle_model && v.vehicle_registration), {
@@ -36,7 +42,7 @@ export const historyQuerySchema = z.object({
 
 export const profileUpdateSchema = z.object({
   full_name: z.string().trim().min(2).max(100).optional(),
-  phone: z.string().trim().regex(/^\+?[\d\s()-]{7,20}$/, 'Enter a valid phone number').optional(),
+  phone: mobile.optional(),
   vehicle_model: z.string().trim().min(1).max(80).optional(),
   vehicle_registration: z.string().trim().min(1).max(20).optional(),
 }).strict().refine((v) => Object.keys(v).length > 0, { message: 'Nothing to update' });

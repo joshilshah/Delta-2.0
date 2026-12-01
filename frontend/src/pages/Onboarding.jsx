@@ -6,6 +6,8 @@ import { Alert, FullPageSpinner, Spinner } from '../components/ui.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { api } from '../services/api.js';
 import { homeFor } from '../lib/intent.js';
+import PhoneInput from '../components/PhoneInput.jsx';
+import { MOBILE_ERROR, formatMobile, isMobile } from '../lib/phone.js';
 
 const savedRole = () => { try { return localStorage.getItem('delta.onboard.role') === 'driver' ? 'driver' : 'passenger'; } catch { return 'passenger'; } };
 
@@ -26,7 +28,7 @@ export default function Onboarding() {
 
   async function submit(e) {
     e.preventDefault();
-    if (!/^\+?[\d\s()-]{7,20}$/.test(form.phone.trim())) return setError('Enter a valid phone number (7–20 digits).');
+    if (!isMobile(form.phone)) return setError(MOBILE_ERROR);
     if (isDriver && (!form.vehicle_model.trim() || !form.vehicle_registration.trim())) {
       return setError('Vehicle model and registration number are required for drivers.');
     }
@@ -34,7 +36,7 @@ export default function Onboarding() {
     setError(null);
     try {
       await api.completeOnboarding({
-        role: form.role, phone: form.phone.trim(),
+        role: form.role, phone: formatMobile(form.phone),
         ...(isDriver ? { vehicle_model: form.vehicle_model.trim(), vehicle_registration: form.vehicle_registration.trim().toUpperCase() } : {}),
       });
       await refresh(); // the redirect above then sends them to the right dashboard
@@ -56,7 +58,7 @@ export default function Onboarding() {
         <RolePicker value={form.role} onChange={(role) => setForm({ ...form, role })} />
 
         <div><label className="label" htmlFor="phone">Phone number</label>
-          <input id="phone" type="tel" required className="input" autoComplete="tel" placeholder="+91 …" value={form.phone} onChange={set('phone')} />
+          <PhoneInput id="phone" required value={form.phone} onChange={(phone) => setForm({ ...form, phone })} />
           <p className="mt-1 text-xs text-muted">Shared only with your matched driver or passenger while a ride is active.</p></div>
 
         {isDriver && (

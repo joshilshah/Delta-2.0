@@ -162,6 +162,12 @@ describe('HTTP API', () => {
     assert.equal((await call('GET', '/api/me', p2)).body.profile.phone, '+91 98765 43210');
 
     assert.equal((await call('PATCH', '/api/me/profile', p2, { phone: 'nope' })).status, 400);
+    // Exactly 10 digits (an Indian mobile); +91 or 0 in front is fine and is stored the same way.
+    for (const bad of ['98765 4321', '987654321012', '+44 7911 123456', '1234567890']) {
+      assert.equal((await call('PATCH', '/api/me/profile', p2, { phone: bad })).status, 400, bad);
+    }
+    assert.equal((await call('PATCH', '/api/me/profile', p2, { phone: '09876543210' })).body.profile.phone, '+91 98765 43210');
+    assert.equal((await call('PATCH', '/api/me/profile', p2, { phone: '9876543210' })).status, 200);
     assert.equal((await call('PATCH', '/api/me/profile', p2, {})).status, 400);
     assert.equal((await call('PATCH', '/api/me/profile', p2, { role: 'driver' })).status, 400);          // unknown field rejected
     assert.equal((await call('PATCH', '/api/me/profile', p2, { vehicle_model: 'Alto' })).status, 400);   // passengers have no vehicle

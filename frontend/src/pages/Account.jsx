@@ -13,6 +13,8 @@ import { DarkStylePicker } from '../components/ThemeMenu.jsx';
 import { chime, setSoundEnabled, soundEnabled } from '../lib/chime.js';
 import { shareTrip } from '../lib/share.js';
 import { api } from '../services/api.js';
+import PhoneInput from '../components/PhoneInput.jsx';
+import { MOBILE_ERROR, formatMobile, isMobile, mobileDigits } from '../lib/phone.js';
 
 const readMap = () => { try { return localStorage.getItem('delta.map.mode') === 'google' ? 'google' : 'delta'; } catch { return 'delta'; } };
 const writeMap = (v) => { try { localStorage.setItem('delta.map.mode', v); } catch { /* storage unavailable */ } };
@@ -53,7 +55,7 @@ export default function Account() {
   const driver = live.driver ?? me.driver;
 
   const [form, setForm] = useState({
-    full_name: me.profile.full_name, phone: me.profile.phone,
+    full_name: me.profile.full_name, phone: mobileDigits(me.profile.phone),
     vehicle_model: driver?.vehicle_model ?? '', vehicle_registration: driver?.vehicle_registration ?? '',
   });
   const [editing, setEditing] = useState(false);
@@ -69,7 +71,10 @@ export default function Account() {
     setError(null);
     const body = {};
     if (form.full_name.trim() !== me.profile.full_name) body.full_name = form.full_name.trim();
-    if (form.phone.trim() !== me.profile.phone) body.phone = form.phone.trim();
+    if (form.phone !== mobileDigits(me.profile.phone)) {
+      if (!isMobile(form.phone)) { setError(MOBILE_ERROR); setBusy(false); return; }
+      body.phone = formatMobile(form.phone);
+    }
     if (isDriver && form.vehicle_model.trim() !== driver?.vehicle_model) body.vehicle_model = form.vehicle_model.trim();
     if (isDriver && form.vehicle_registration.trim().toUpperCase() !== driver?.vehicle_registration) body.vehicle_registration = form.vehicle_registration.trim();
     if (!Object.keys(body).length) { setEditing(false); setBusy(false); return; }
@@ -132,7 +137,7 @@ export default function Account() {
           <form onSubmit={save} className="animate-rise space-y-4">
             {error && <Alert>{error}</Alert>}
             <div><label className="label" htmlFor="acc-name">Full name</label><input id="acc-name" className="input" value={form.full_name} onChange={set('full_name')} required minLength={2} /></div>
-            <div><label className="label" htmlFor="acc-phone">Phone</label><input id="acc-phone" type="tel" className="input" value={form.phone} onChange={set('phone')} required /></div>
+            <div><label className="label" htmlFor="acc-phone">Phone</label><PhoneInput id="acc-phone" value={form.phone} onChange={(phone) => setForm({ ...form, phone })} required /></div>
             {isDriver && (
               <div className="grid gap-4 sm:grid-cols-2">
                 <div><label className="label" htmlFor="acc-vm">Vehicle model</label><input id="acc-vm" className="input" value={form.vehicle_model} onChange={set('vehicle_model')} /></div>
