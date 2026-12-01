@@ -36,6 +36,7 @@ const offsetKm = (p, distKm, bearingDeg) => {
 export function createPrimeService({ store, fareService, demoService, prime = {}, cancellation = DEFAULT_CANCELLATION, logger = console, now = () => Date.now() }) {
   const cfg = {
     seatMultiplier: 1.2,
+    minimumFare: 100, // a Prime seat never costs less than the minimum fare
     soloMultiplier: 2.5,
     windowMin: 20,
     maxDetourKm: 3,
@@ -67,13 +68,14 @@ export function createPrimeService({ store, fareService, demoService, prime = {}
 
   async function quote(hub, destination) {
     const fare = await fareService.estimate(pt(hub.latitude, hub.longitude), destination);
-    const S = Number(fare.estimated_fare);
-    const seat = Math.round(S * cfg.seatMultiplier);
+    const S = Number(fare.estimated_fare); // already at least the minimum fare
+    const floor = (n) => Math.max(cfg.minimumFare, Math.round(n));
+    const seat = floor(S * cfg.seatMultiplier);
     return {
       currency: 'INR',
       standard_fare: S,
       seat_price: seat,
-      private_premium_fare: Math.round(S * cfg.soloMultiplier),
+      private_premium_fare: floor(S * cfg.soloMultiplier),
       driver_earns_full_car: seat * 3,
       distance_km: fare.distance_km,
       duration_minutes: fare.duration_minutes,

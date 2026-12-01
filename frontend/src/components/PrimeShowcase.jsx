@@ -58,7 +58,8 @@ function MatchPreview() {
 
 function PriceCompare({ pricing }) {
   const base = pricing ?? { base_fare: 40, per_km_rate: 12, per_minute_rate: 2 };
-  const regular = Math.round(base.base_fare + EXAMPLE.km * base.per_km_rate + EXAMPLE.min * base.per_minute_rate);
+  const minimum = Number(base.minimum_fare ?? 100); // no ride costs less than the minimum fare
+  const regular = Math.max(minimum, Math.round(base.base_fare + EXAMPLE.km * base.per_km_rate + EXAMPLE.min * base.per_minute_rate));
   const rows = [
     ['Regular solo cab', regular, 'bg-white/30'],
     ['Delta Prime seat', Math.round(regular * SEAT), 'bg-[#f2d58a]'],

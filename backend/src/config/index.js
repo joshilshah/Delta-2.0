@@ -31,6 +31,7 @@ export function loadConfig(env = process.env) {
       baseFare: num(env.BASE_FARE, 40),
       perKmRate: num(env.PER_KM_RATE, 12),
       perMinuteRate: num(env.PER_MINUTE_RATE, 2),
+      minimumFare: num(env.MINIMUM_FARE, 100), // no ride (or Prime seat) costs less than this
     },
 
     matching: {

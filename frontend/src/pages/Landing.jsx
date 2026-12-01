@@ -35,8 +35,12 @@ const haversine = (a, b) => {
 function roughFare(pricing, to) {
   const km = haversine(FROM, to) * 1.3;
   const min = Math.ceil((km / 25) * 60);
-  return { km, min, total: Math.round(pricing.base_fare + km * pricing.per_km_rate + min * pricing.per_minute_rate) };
+  const metered = Math.round(pricing.base_fare + km * pricing.per_km_rate + min * pricing.per_minute_rate);
+  const total = Math.max(minimumFare(pricing), metered);
+  return { km, min, total, topUp: total - metered };
 }
+/** Every ride costs at least this (published by the API; ₹100 by default). */
+const minimumFare = (pricing) => Number(pricing?.minimum_fare ?? 100);
 
 /** Fades and lifts sections into view as you scroll. */
 function Reveal({ children, className = '', delay = 0 }) {
@@ -82,6 +86,7 @@ function HeroTicket({ pricing, place, ref }) {
         <div className="flex justify-between"><dt className="text-[#434A57]">Base fare</dt><dd className="num font-medium">₹{pricing.base_fare}</dd></div>
         <div className="flex justify-between"><dt className="text-[#434A57]">{fare.km.toFixed(1)} km × ₹{pricing.per_km_rate}</dt><dd className="num font-medium">₹{Math.round(fare.km * pricing.per_km_rate)}</dd></div>
         <div className="flex justify-between"><dt className="text-[#434A57]">{fare.min} min × ₹{pricing.per_minute_rate}</dt><dd className="num font-medium">₹{fare.min * pricing.per_minute_rate}</dd></div>
+        {fare.topUp > 0 && <div className="flex justify-between"><dt className="text-[#434A57]">Minimum fare top-up</dt><dd className="num font-medium">₹{fare.topUp}</dd></div>}
       </dl>
     </div>
   );
@@ -100,11 +105,13 @@ function Slider({ label, value, set, min, max, unit }) {
 function Calculator({ pricing }) {
   const [kmV, setKm] = useState(8);
   const [minV, setMin] = useState(20);
-  const total = pricing ? Math.round(pricing.base_fare + kmV * pricing.per_km_rate + minV * pricing.per_minute_rate) : 0;
+  const metered = pricing ? Math.round(pricing.base_fare + kmV * pricing.per_km_rate + minV * pricing.per_minute_rate) : 0;
+  const total = pricing ? Math.max(minimumFare(pricing), metered) : 0;
   const shown = useCountUp(total);
   if (!pricing) return <p className="text-sm text-muted">Live rates are unavailable right now (is the API running?).</p>;
-  const parts = [pricing.base_fare, kmV * pricing.per_km_rate, minV * pricing.per_minute_rate];
-  const colors = ['#0E1116', '#2F5BFF', '#D7FF3C'];
+  // Base, distance, time, and (short trips only) the top-up to the minimum fare.
+  const parts = [pricing.base_fare, kmV * pricing.per_km_rate, minV * pricing.per_minute_rate, total - metered];
+  const colors = ['#0E1116', '#2F5BFF', '#D7FF3C', '#9AA3B2'];
   return (
     <div className="grid gap-10 md:grid-cols-[1fr_1.1fr] md:items-center">
       <div className="space-y-8">
@@ -114,12 +121,13 @@ function Calculator({ pricing }) {
       <div className="rounded-[28px] bg-surface p-6 ring-1 ring-line sm:p-8">
         <p className="mono text-muted">₹{pricing.base_fare} + {kmV} × ₹{pricing.per_km_rate} + {minV} × ₹{pricing.per_minute_rate}</p>
         <p className="num mt-4 text-7xl font-semibold leading-none sm:text-8xl">₹{Math.round(shown)}</p>
+        <p className="mt-2 text-xs text-muted">{total > metered ? `Short trip: rides start at ₹${minimumFare(pricing)}.` : `Minimum fare ₹${minimumFare(pricing)}.`}</p>
         {/* where the money goes, as a live stacked bar */}
         <div className="mt-6 flex h-3 overflow-hidden rounded-full bg-surface-2" aria-hidden>
           {parts.map((p, i) => <span key={i} className="h-full transition-[width] duration-500" style={{ width: `${(p / total) * 100}%`, background: colors[i] }} />)}
         </div>
         <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
-          {['Base', 'Distance', 'Time'].map((l, i) => <span key={l} className="inline-flex items-center gap-1.5"><span className="h-2 w-2 rounded-full" style={{ background: colors[i] }} />{l} ₹{Math.round(parts[i])}</span>)}
+          {['Base', 'Distance', 'Time', 'Minimum fare top-up'].map((l, i) => (parts[i] > 0 || i < 3) && <span key={l} className="inline-flex items-center gap-1.5"><span className="h-2 w-2 rounded-full" style={{ background: colors[i] }} />{l} ₹{Math.round(parts[i])}</span>)}
         </div>
       </div>
     </div>

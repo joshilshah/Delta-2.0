@@ -50,6 +50,8 @@ export function FareTicket({ fare, compact = false }) {
     ['Base fare', null, b.base_fare],
     ['Distance', `${Number(fare.distance_km).toFixed(1)} km × ₹${b.per_km_rate}`, b.distance_charge],
     ['Time', `${Math.round(fare.duration_minutes)} min × ₹${b.per_minute_rate}`, b.time_charge],
+    // Short trips: what was added to reach the minimum fare, so the lines still add up to the total.
+    ...(Number(b.minimum_top_up) > 0 ? [['Minimum fare', `rides start at ₹${b.minimum_fare}`, b.minimum_top_up]] : []),
   ];
   const mock = fare.route_source === 'mock' || b.route_source === 'mock';
   return (

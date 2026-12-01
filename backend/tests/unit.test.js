@@ -17,13 +17,13 @@ describe('fare calculation', () => {
     const fare = calculateFare({ distanceKm: 8, durationMinutes: 20 }, pricing);
     assert.equal(fare.estimated_fare, 176);
     assert.deepEqual(fare.breakdown, {
-      base_fare: 40, distance_charge: 96, time_charge: 40, per_km_rate: 12, per_minute_rate: 2,
+      base_fare: 40, distance_charge: 96, time_charge: 40, per_km_rate: 12, per_minute_rate: 2, minimum_fare: 100, minimum_top_up: 0,
     });
     assert.equal(fare.currency, 'INR');
   });
 
-  test('defaults are base 40, 12/km, 2/min', () => {
-    assert.deepEqual(pricing, { currency: 'INR', baseFare: 40, perKmRate: 12, perMinuteRate: 2 });
+  test('defaults are base 40, 12/km, 2/min, minimum fare 100', () => {
+    assert.deepEqual(pricing, { currency: 'INR', baseFare: 40, perKmRate: 12, perMinuteRate: 2, minimumFare: 100 });
   });
 
   test('rates are configurable through the environment', () => {
@@ -38,8 +38,19 @@ describe('fare calculation', () => {
     assert.equal(fare.estimated_fare, Math.round(40 + 3.46 * 12 + 11 * 2));
   });
 
-  test('a zero-length route still costs the base fare', () => {
-    assert.equal(calculateFare({ distanceKm: 0, durationMinutes: 0 }, pricing).estimated_fare, 40);
+  test('short trips cost the minimum fare (₹100), with the top-up shown in the breakdown', () => {
+    const zero = calculateFare({ distanceKm: 0, durationMinutes: 0 }, pricing);
+    assert.equal(zero.estimated_fare, 100);
+    assert.equal(zero.breakdown.minimum_top_up, 60); // 40 base + 60 to reach the minimum
+    const short = calculateFare({ distanceKm: 2, durationMinutes: 6 }, pricing); // metered 40 + 24 + 12 = 76
+    assert.deepEqual([short.estimated_fare, short.breakdown.minimum_top_up], [100, 24]);
+    const justOver = calculateFare({ distanceKm: 4, durationMinutes: 10 }, pricing); // metered 108
+    assert.deepEqual([justOver.estimated_fare, justOver.breakdown.minimum_top_up], [108, 0]);
+  });
+
+  test('the minimum fare is configurable (MINIMUM_FARE)', () => {
+    const p = loadConfig({ MINIMUM_FARE: '150' }).pricing;
+    assert.equal(calculateFare({ distanceKm: 4, durationMinutes: 10 }, p).estimated_fare, 150);
   });
 
   test('rejects invalid route values', () => {

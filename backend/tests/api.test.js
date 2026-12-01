@@ -47,7 +47,7 @@ describe('HTTP API', () => {
   test('published pricing is public and matches the configured rates', async () => {
     const res = await call('GET', '/api/public/pricing');
     assert.equal(res.status, 200);
-    assert.deepEqual(res.body, { currency: 'INR', base_fare: 40, per_km_rate: 12, per_minute_rate: 2 });
+    assert.deepEqual(res.body, { currency: 'INR', base_fare: 40, per_km_rate: 12, per_minute_rate: 2, minimum_fare: 100 });
   });
 
   test('authentication is required and tokens are verified', async () => {

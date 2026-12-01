@@ -42,7 +42,7 @@ export function createApp({
   const supportService = createSupportService({ store, triageAfterSeconds: config.support?.triageAfterSeconds ?? 60 });
   const safetyService = createSafetyService({ store, supportService });
   const adminService = createAdminService({ store, demoService, supportService });
-  const primeService = createPrimeService({ store, fareService, demoService, prime: config.prime, cancellation: config.cancellation, logger, now: demoClock });
+  const primeService = createPrimeService({ store, fareService, demoService, prime: { minimumFare: config.pricing.minimumFare, ...config.prime }, cancellation: config.cancellation, logger, now: demoClock });
   const controllers = createControllers({
     rideService, driverService, placesService, activityService, trackingService, safetyService, supportService, adminService,
     primeService, store,
@@ -101,7 +101,7 @@ export function createApp({
   // Public, read-only: the published rates, so the landing page's fare calculator uses the real numbers.
   app.get('/api/public/pricing', (_req, res) => {
     const p = config.pricing;
-    res.json({ currency: p.currency, base_fare: p.baseFare, per_km_rate: p.perKmRate, per_minute_rate: p.perMinuteRate });
+    res.json({ currency: p.currency, base_fare: p.baseFare, per_km_rate: p.perKmRate, per_minute_rate: p.perMinuteRate, minimum_fare: p.minimumFare });
   });
 
   // Public, read-only: a shared trip link. Access is the unguessable token itself; it expires, can be revoked,

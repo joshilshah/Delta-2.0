@@ -3,9 +3,9 @@ import { AppError } from '../errors.js';
 const round2 = (n) => Math.round(n * 100) / 100;
 
 /**
- * Estimated Fare = Base + (distance_km x per_km) + (duration_min x per_min)
+ * Estimated Fare = max(Minimum fare, Base + (distance_km x per_km) + (duration_min x per_min))
  * Distance is kept to 2 decimals, duration is rounded UP to a whole minute,
- * and the fare is rounded to the nearest rupee.
+ * and the fare is rounded to the nearest rupee. Short trips are charged the minimum fare.
  * Inputs must come from the server-side routing result, never from the client.
  */
 export function calculateFare({ distanceKm, durationMinutes }, pricing) {
@@ -16,7 +16,9 @@ export function calculateFare({ distanceKm, durationMinutes }, pricing) {
   const minutes = Math.ceil(durationMinutes - 1e-9);
   const distanceCharge = round2(distance * pricing.perKmRate);
   const timeCharge = round2(minutes * pricing.perMinuteRate);
-  const total = Math.round(pricing.baseFare + distanceCharge + timeCharge);
+  const metered = Math.round(pricing.baseFare + distanceCharge + timeCharge);
+  const minimum = Number(pricing.minimumFare) || 0;
+  const total = Math.max(minimum, metered);
 
   return {
     currency: pricing.currency,
@@ -28,6 +30,9 @@ export function calculateFare({ distanceKm, durationMinutes }, pricing) {
       time_charge: timeCharge,
       per_km_rate: pricing.perKmRate,
       per_minute_rate: pricing.perMinuteRate,
+      minimum_fare: minimum,
+      // Shown as its own line when the trip is short: what was added to reach the minimum.
+      minimum_top_up: total - metered,
     },
     estimated_fare: total,
   };

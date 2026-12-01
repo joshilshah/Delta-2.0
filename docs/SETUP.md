@@ -72,6 +72,7 @@ Copy-Item frontend\.env.example frontend\.env
 | `GOOGLE_MAPS_SERVER_KEY` | no | Google Routes API for real road distance and time |
 | `ROUTES_PROVIDER` | no | `google` (default) or `mock` = straight-line estimate, no key needed |
 | `BASE_FARE`, `PER_KM_RATE`, `PER_MINUTE_RATE` | no | Prices (defaults 40 / 12 / 2) |
+| `MINIMUM_FARE` | no | No ride or Prime seat costs less than this; short trips show a "Minimum fare" top-up line (default 100) |
 | `OFFER_TTL_SECONDS`, `INITIAL_RADIUS_KM`, `EXPANDED_RADIUS_KM`, `LOCATION_STALE_SECONDS` | no | Matching (defaults 30 / 5 / 10 / 120) |
 | `TRACK_MIN_MOVE_METERS`, `TRACK_MAX_SILENCE_SECONDS` | no | How often the live path is saved (defaults 25 m / 30 s) |
 | `ALERT_DEVIATION_MIN_KM`, `ALERT_STOP_MINUTES` | no | Safety alert thresholds (defaults 1.2 km / 5 min) |
