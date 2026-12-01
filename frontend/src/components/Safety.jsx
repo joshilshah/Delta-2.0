@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
 import { AlertTriangle, Copy, Link2, Phone, Plus, ShieldCheck, Trash2, UserPlus, X } from 'lucide-react';
 import { useToast } from './Toast.jsx';
 import { Alert, Spinner } from './ui.jsx';
+import ShareWithContacts from './ShareWithContacts.jsx';
 import { useLive } from '../hooks/useLive.js';
 import { api } from '../services/api.js';
+import { forgetLink, getTripLink, rememberedLink, tripMessage } from '../lib/tripShare.js';
 
-const tel = (p) => p.replace(/[^\d+]/g, '');
-export const shareUrl = (token) => `${window.location.origin}/share/${token}`;
+export { shareUrl } from '../lib/tripShare.js';
 
 /** Live trip-monitoring alerts for the passenger: review, dismiss, or ask for help. Never auto-escalated. */
 export function useRideAlerts(rideId, enabled) {
@@ -33,13 +33,11 @@ export function AlertBanner({ alerts, onReview }) {
 /** Safety sheet during a ride: emergency services, trusted contacts, a live share link, and alert review. */
 export function SafetySheet({ ride, alerts, onAlertsChanged, onClose }) {
   const { toast } = useToast();
-  const [contacts, setContacts] = useState(null);
-  const [link, setLink] = useState(null);
+  const [link, setLink] = useState(() => rememberedLink(ride.id));
   const [busy, setBusy] = useState(null);
   const [error, setError] = useState(null);
   const canShare = ['accepted', 'in_progress'].includes(ride.status);
 
-  useEffect(() => { api.contacts().then((r) => setContacts(r.contacts)).catch(() => setContacts([])); }, []);
   useEffect(() => {
     const onKey = (e) => { if (e.key === 'Escape') onClose(); };
     window.addEventListener('keydown', onKey);
@@ -48,22 +46,17 @@ export function SafetySheet({ ride, alerts, onAlertsChanged, onClose }) {
 
   async function makeLink() {
     setBusy('link'); setError(null);
-    try { const { share } = await api.createShare(ride.id); setLink({ ...share, url: shareUrl(share.token) }); return shareUrl(share.token); }
+    try { const l = await getTripLink(ride.id); setLink(l); return l.url; }
     catch (e) { setError(e.message); return null; } finally { setBusy(null); }
   }
   async function shareLink() {
     const url = link?.url ?? await makeLink();
     if (!url) return;
-    const text = `Follow my Delta trip live: ${url}`;
+    const text = tripMessage(ride, url);
     try {
       if (navigator.share) await navigator.share({ title: 'My Delta trip', text, url });
       else { await navigator.clipboard.writeText(url); toast({ tone: 'success', title: 'Link copied', body: 'Anyone with it can follow this trip until it ends.' }); }
     } catch { /* share sheet dismissed */ }
-  }
-  async function textContact(c) {
-    const url = link?.url ?? await makeLink();
-    const body = encodeURIComponent(`I'm on a Delta ride${url ? `. Follow it live: ${url}` : ''}`);
-    window.location.assign(`sms:${tel(c.phone)}?&body=${body}`);
   }
   async function resolve(a, action) {
     setBusy(a.id);
@@ -111,25 +104,10 @@ export function SafetySheet({ ride, alerts, onAlertsChanged, onClose }) {
             </div>
           )}
           <p className="text-xs text-muted">The link shows pickup, drop-off, driver first name, car and live position, never phone numbers. It stops working when the trip ends{link ? ` or at ${new Date(link.expires_at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : ''}, and you can turn it off any time.</p>
-          {link && <button className="text-xs font-semibold text-danger hover:underline" onClick={async () => { await api.revokeShare(link.id); setLink(null); toast({ title: 'Link turned off' }); }}>Turn this link off</button>}
+          {link && <button className="text-xs font-semibold text-danger hover:underline" onClick={async () => { await api.revokeShare(link.id); forgetLink(ride.id); setLink(null); toast({ title: 'Link turned off' }); }}>Turn this link off</button>}
         </div>
 
-        <div className="space-y-2">
-          <p className="eyebrow">Trusted contacts</p>
-          {contacts === null ? <Spinner /> : contacts.length === 0 ? (
-            <p className="text-sm text-muted">No trusted contacts yet. <Link to="/passenger/account#safety" className="font-semibold text-accent hover:underline" onClick={onClose}>Add one</Link> to reach them in one tap.</p>
-          ) : (
-            <ul className="space-y-2">
-              {contacts.map((c) => (
-                <li key={c.id} className="flex items-center gap-3 rounded-2xl bg-surface-2 px-3 py-2.5 ring-1 ring-line">
-                  <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{c.name}</span><span className="block text-xs text-muted">{c.relationship ?? c.phone}</span></span>
-                  <a href={`tel:${tel(c.phone)}`} className="btn-outline btn-icon !h-9 !w-9" aria-label={`Call ${c.name}`}><Phone className="h-4 w-4" aria-hidden /></a>
-                  <button className="btn-accent !px-3 !py-2 text-xs" onClick={() => textContact(c)} disabled={!canShare}>Send trip</button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
+        {canShare ? <ShareWithContacts ride={ride} variant="list" onNavigate={onClose} /> : null}
         {error && <Alert>{error}</Alert>}
       </section>
     </div>

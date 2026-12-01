@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { ArrowRight, BellRing, Phone, RotateCcw, ShieldAlert, ShieldCheck } from 'lucide-react';
 import { ContactActions } from './RideChat.jsx';
 import { AlertBanner, SafetySheet, useRideAlerts } from './Safety.jsx';
+import ShareWithContacts from './ShareWithContacts.jsx';
 import { api } from '../services/api.js';
 import { useCountdown, useLive, useNow } from '../hooks/useLive.js';
 import { inr } from '../lib/format.js';
@@ -155,6 +156,7 @@ export function RideSheet({ ride, onChanged, onRetry }) {
 
       {ride.driver && <ContactCard title="Your driver" person={ride.driver} vehicle={ride.driver} verified={ride.driver.is_verified} />}
       {ride.driver && (status === 'accepted' || status === 'in_progress') && <ContactActions person={ride.driver} role="passenger" />}
+      <ShareWithContacts key={ride.id} ride={ride} />
       {(status === 'accepted' || status === 'in_progress') && (
         <div className="grid grid-cols-2 gap-3">
           <button className="btn-outline" onClick={() => setSafety(true)}><ShieldCheck className="h-4 w-4" aria-hidden /> Safety & share</button>
