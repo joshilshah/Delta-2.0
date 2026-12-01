@@ -8,7 +8,7 @@ import { loadConfig } from '../src/config/index.js';
 
 const config = loadConfig({ PRIME_AUTO_APPROVE: 'on', DEMO_AUTOPILOT: 'on', DEMO_AUTOPILOT_EMAILS: 'none@x.test' });
 const quiet = { error() {}, warn() {}, log() {} };
-let db, server, base, prime, clock;
+let db, server, base, prime, demo, clock;
 const HUB = 'raheja-residency'; // Koramangala, 12.9279 / 77.6271
 const ITPL = { address: 'Embassy Golf Links, Domlur', latitude: 12.9563, longitude: 77.6474 };   // ~3.8 km north-east
 const ITPL_GATE = { address: 'Domlur Layout', latitude: 12.9506, longitude: 77.6433 };            // on the way there
@@ -43,6 +43,7 @@ describe('Delta Prime', () => {
       routeService: { async getRoute() { return { distanceKm: 8, durationMinutes: 20, source: 'test' }; } },
     });
     prime = built.primeService;
+    demo = built.demoService;
     server = built.app.listen(0);
     base = `http://127.0.0.1:${server.address().port}`;
   });
@@ -53,8 +54,8 @@ describe('Delta Prime', () => {
     await db.exec(`update public.drivers set is_online = false`);
   });
 
-  test('membership: riders only, consent required, senior roles auto-approved in demo, others reviewed', async () => {
-    const drv = await createUser(db, { role: 'driver' });
+  test('membership: riders only, consent required; demo mode approves anyone, otherwise only senior roles', async () => {
+    const drv = await createUser(db, { role: 'driver', email: 'driver9@demo.ridehail.test' });
     assert.equal((await call('POST', '/api/prime/membership', drv, application())).status, 403);
     const u = await createUser(db);
     assert.equal((await call('POST', '/api/prime/membership', u, application({ consent: false }))).status, 400);
@@ -62,11 +63,39 @@ describe('Delta Prime', () => {
     assert.equal((await call('POST', '/api/prime/membership', u, application({ linkedin_url: 'https://evil.example/x' }))).status, 400);
     const ok = await call('POST', '/api/prime/membership', u, application());
     assert.equal(ok.body.member.status, 'approved');
-    const junior = await createUser(db);
-    assert.equal((await call('POST', '/api/prime/membership', junior, application({ seniority: 'senior_manager' }))).body.member.status, 'pending');
-    assert.equal((await search(junior, ITPL)).body.error.code, 'PRIME_MEMBERSHIP_REQUIRED');
-    const { rows: [m] } = await db.query('select status from public.prime_members where user_id=$1', [junior.id]);
-    assert.equal(m.status, 'pending');
+    // Demo mode: any new account is a demo account, so a junior applicant is approved too.
+    const demoJunior = await createUser(db);
+    assert.equal((await call('POST', '/api/prime/membership', demoJunior, application({ seniority: 'senior_manager' }))).body.member.status, 'approved');
+
+    // Demo mode off: junior applicants wait for an admin.
+    await demo.setEnabled(false, u.id);
+    try {
+      const junior = await createUser(db);
+      assert.equal((await call('POST', '/api/prime/membership', junior, application({ seniority: 'senior_manager' }))).body.member.status, 'pending');
+      assert.equal((await search(junior, ITPL)).body.error.code, 'PRIME_MEMBERSHIP_REQUIRED');
+      const { rows: [m] } = await db.query('select status from public.prime_members where user_id=$1', [junior.id]);
+      assert.equal(m.status, 'pending');
+    } finally {
+      await demo.setEnabled(true, u.id);
+    }
+  });
+
+  test('demo mode: a new driver account becomes a Prime (premium) driver; seeded demo drivers and demo-off stay standard', async () => {
+    const fresh = await createUser(db, { role: 'driver', vehicle: 'Toyota Camry' });
+    const me = (await call('GET', '/api/me', fresh)).body;
+    assert.equal(me.driver.tier, 'premium');
+    assert.equal((await call('GET', '/api/prime/driver/trip', fresh)).status, 200, 'can open the Prime driver card');
+
+    const seeded = await createUser(db, { role: 'driver', email: 'driver8@demo.ridehail.test' });
+    assert.equal((await call('GET', '/api/me', seeded)).body.driver.tier, 'standard', 'seeded demo drivers keep their roles');
+
+    await demo.setEnabled(false, fresh.id);
+    try {
+      const later = await createUser(db, { role: 'driver' });
+      assert.equal((await call('GET', '/api/me', later)).body.driver.tier, 'standard', 'outside demo mode, drivers start standard');
+    } finally {
+      await demo.setEnabled(true, fresh.id);
+    }
   });
 
   test('pricing: a seat costs about a regular solo cab; a private premium car costs far more; driver earns every seat', async () => {

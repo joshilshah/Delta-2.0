@@ -32,7 +32,7 @@ export default function PrimeDriverCard() {
     <section className="space-y-4 rounded-3xl bg-gradient-to-br from-[#141821] to-[#262c3b] p-5 text-white ring-1 ring-[#f2d58a]/25">
       <p className="flex items-center gap-2 text-xs font-semibold tracking-widest text-[#f2d58a]"><Crown className="h-4 w-4" aria-hidden />DELTA PRIME</p>
       {error && !trip ? <Alert tone="warn">{error.message}</Alert> : !trip ? (
-        <p className="text-sm text-white/70">No Prime trip assigned yet. Prime trips are assigned 10 minutes before departure; stay online near a Prime hub.</p>
+        <p className="text-sm text-white/70">No Prime trip yet. Stay online: a Prime ride leaving soon goes to the nearest premium driver.</p>
       ) : (
         <>
           <div>

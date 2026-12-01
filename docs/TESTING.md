@@ -36,7 +36,7 @@ Needs migration 8, `npm run seed:demo` (adds the premium cars and fictional samp
 2. Keep the hub (Raheja Residency, Koramangala), pick **Embassy Golf Links**, choose **Leave now**, tap **Find co-riders**.
 3. Show the price card (seat vs regular cab vs private premium car) and the matched rides: who you'd ride with (title, company) and *why* (time, route, shared industry and interests).
 4. **Join** a ride (or start a new one, at any departure time). In demo mode a premium car (Mercedes-Benz E-Class or BMW 5 Series, autopilot) is assigned **at once**, not 10 minutes before departure: it reaches the hub in ~15 s, everyone boards, and drop-offs happen in route order. The whole trip takes about a minute, live on the map; the screen refreshes every 1.5 s. (With demo mode off, real rides keep the 10-minute schedule.)
-5. To show applying: sign up a new rider, open **Prime**, apply as a CXO (instant with `PRIME_AUTO_APPROVE=on`) or as a senior manager (lands in **Admin → Prime** for review).
+5. To show applying: sign up a new rider and open **Prime**. In demo mode every new account is a demo account: any application is approved instantly, and a new **driver** account becomes a Prime (premium) driver the first time it opens the app. (With demo mode off, only senior roles are auto-approved with `PRIME_AUTO_APPROVE=on`; others land in **Admin → Prime** for review.)
 
 ## Investor demo (one window, autopilot)
 

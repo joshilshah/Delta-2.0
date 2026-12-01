@@ -98,6 +98,7 @@ export function createControllers({
     // ----- me -----
     async getMe(req, res) {
       const { user } = req;
+      await primeService.ensureDemoDriverTier(user).catch(() => null); // demo mode: new drivers become Prime drivers
       const [driver, activeRide, isAdmin] = await Promise.all([
         user.driver ? driverService.getState(user.driver) : null,
         rideService.getActiveRide(user),

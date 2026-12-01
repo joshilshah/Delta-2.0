@@ -127,6 +127,20 @@ export function createPrimeService({ store, fareService, demoService, prime = {}
     return { member: { ...m, auto_approved: m.review_note === 'Auto-approved (demo)' } };
   }
 
+  /**
+   * Demo mode: a driver account someone creates (not one of the seeded @demo.ridehail.test drivers) becomes a premium
+   * (Prime) driver the first time it opens the app, so it can show the Prime side of Delta in a live demo.
+   * Returns the updated driver row, or null when nothing changes.
+   */
+  async function ensureDemoDriverTier(user) {
+    if (!user.driver || user.driver.tier === 'premium') return null;
+    if (/@demo\.ridehail\.test$/i.test(user.email ?? '')) return null; // seeded demo drivers keep their roles
+    if (!(await demoService?.isEnabled?.())) return null;
+    const updated = await store.updateVehicle(user.driver.id, { tier: 'premium' }).catch(() => null); // needs migration 8
+    if (updated) user.driver = { ...user.driver, tier: 'premium' };
+    return updated;
+  }
+
   async function apply(user, body) {
     if (user.role !== 'passenger') throw new AppError(403, 'PRIME_RIDERS_ONLY', 'Delta Prime is for rider accounts.');
     await hubById(body.home_hub_id);
@@ -135,7 +149,8 @@ export function createPrimeService({ store, fareService, demoService, prime = {}
     if (existing?.status === 'approved') {
       return { member: await store.savePrimeMember(user.id, fields) }; // profile edit, stays approved
     }
-    const auto = cfg.autoApprove && SENIOR.has(body.seniority);
+    // Demo mode: every new account behaves like a demo account, so any application is approved at once.
+    const auto = (cfg.autoApprove && SENIOR.has(body.seniority)) || Boolean(await demoService?.isEnabled?.());
     const saved = await store.savePrimeMember(user.id, {
       ...fields,
       status: auto ? 'approved' : 'pending',
@@ -573,7 +588,7 @@ export function createPrimeService({ store, fareService, demoService, prime = {}
   }
 
   return {
-    config: cfg, hubs: async () => ({ hubs: await store.listPrimeHubs() }), membership, apply, search, book, cancel, cancellationQuoteFor, myRide, history,
+    config: cfg, hubs: async () => ({ hubs: await store.listPrimeHubs() }), membership, apply, ensureDemoDriverTier, search, book, cancel, cancellationQuoteFor, myRide, history,
     driverTrip, driverAction, tick, adminMembers, adminReview, adminTrips, quote,
   };
 }
