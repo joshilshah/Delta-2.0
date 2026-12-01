@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import AuthFrame from '../components/AuthFrame.jsx';
 import GoogleButton, { OrDivider } from '../components/GoogleButton.jsx';
 import RolePicker from '../components/RolePicker.jsx';
+import EmailCodeStep from '../components/EmailCodeStep.jsx';
 import { Alert, PasswordInput, Spinner } from '../components/ui.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { continueLabel, isSafeNext, loginTo, rememberNext } from '../lib/intent.js';
@@ -18,7 +19,7 @@ export default function Signup() {
     full_name: '', email: '', password: '', phone: '', vehicle_model: '', vehicle_registration: '',
   });
   const [error, setError] = useState(null);
-  const [notice, setNotice] = useState(null);
+  const [verifying, setVerifying] = useState(null); // the email awaiting its sign-up code
   const [busy, setBusy] = useState(false);
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
   const isDriver = form.role === 'driver';
@@ -45,7 +46,16 @@ export default function Signup() {
     });
     setBusy(false);
     if (err) return setError(err.message);
-    if (!data.session) setNotice('Account created. Check your email to confirm your address, then log in.');
+    // Email confirmation is on: step two, the 6-digit code we emailed (signed in once it's verified).
+    if (!data.session) setVerifying(form.email.trim());
+  }
+
+  if (verifying) {
+    return (
+      <AuthFrame title="One more" accent="step." sub="We verify every new account with a code sent to its email, so no one can sign up with your address.">
+        <EmailCodeStep email={verifying} onBack={() => setVerifying(null)} />
+      </AuthFrame>
+    );
   }
 
   return (
@@ -54,7 +64,6 @@ export default function Signup() {
         <div><h1 className="text-[40px] font-semibold leading-tight">Join <span className="serif text-accent">Delta</span></h1><p className="mt-2 text-sm text-muted">{where ? `Create your account, then continue to ${where}.` : 'Your role is fixed once the account is created.'}</p></div>
         {!configured && <Alert tone="warn">Supabase is not configured. See the README.</Alert>}
         {error && <Alert>{error}</Alert>}
-        {notice && <Alert tone="success">{notice} <Link to={loginTo(next)} className="font-semibold underline">Log in</Link></Alert>}
 
         <RolePicker value={form.role} onChange={(role) => setForm({ ...form, role })} />
 

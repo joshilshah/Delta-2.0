@@ -46,6 +46,11 @@ export function AuthProvider({ children }) {
       options: { data: { full_name, phone, role, ...(role === 'driver' ? { vehicle_model, vehicle_registration } : {}) } },
     });
 
+  // Sign-up verification (second factor at sign-up): the 6-digit code Supabase emails when "Confirm email" is on.
+  // A correct code confirms the address and signs the person in.
+  const verifySignupCode = (email, token) => supabase.auth.verifyOtp({ email, token, type: 'email' });
+  const resendSignupCode = (email) => supabase.auth.resend({ type: 'signup', email });
+
   // Google sign-in via Supabase OAuth (the provider must be enabled in the Supabase dashboard).
   // We return to /login, which forwards a signed-in user to their dashboard (or to account setup).
   const signInWithGoogle = () => supabase.auth.signInWithOAuth({
@@ -57,7 +62,7 @@ export function AuthProvider({ children }) {
 
   const value = useMemo(
     () => ({ session, me, role: me?.user.role ?? null, loading, error, configured: supabaseConfigured,
-             signIn, signUp, signInWithGoogle, signOut, refresh: loadMe }),
+             signIn, signUp, verifySignupCode, resendSignupCode, signInWithGoogle, signOut, refresh: loadMe }),
     [session, me, loading, error, loadMe],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

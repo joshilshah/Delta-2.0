@@ -169,6 +169,17 @@ describe('Delta Prime', () => {
     const atHub = (await call('GET', `/api/prime/bookings/${ride.booking.id}/cancellation`, a)).body.cancellation;
     assert.deepEqual([atHub.fee, atHub.reason], [42, 'arrived'], 'cancelling with the car at the hub costs 20% of the ₹211 seat');
 
+    // Boarding: each rider shows their own PIN; the chauffeur checks them in, then starts.
+    const pinA = ride.booking.board_pin;
+    const pinB = (await call('GET', '/api/prime/ride', b)).body.booking.board_pin;
+    assert.match(pinA, /^\d{4}$/);
+    const atHubView = (await call('GET', '/api/prime/driver/trip', pro)).body.trip;
+    assert.ok(atHubView.stops.every((s) => s.pin_required && s.board_pin === undefined), 'the chauffeur never sees PINs');
+    assert.ok(!JSON.stringify(ride.trip.stops).includes(pinB), 'riders never see each other’s PINs');
+    for (const s of atHubView.stops) {
+      const pin = s.booking_id === ride.booking.id ? pinA : pinB;
+      assert.equal((await call('POST', `/api/prime/driver/trips/${tripId}/action`, pro, { action: 'board', booking_id: s.booking_id, pin })).status, 200);
+    }
     await call('POST', `/api/prime/driver/trips/${tripId}/action`, pro, { action: 'start' });
     const [first, second] = (await call('GET', '/api/prime/driver/trip', pro)).body.trip.stops;
     assert.equal(first.status, 'onboard');
@@ -179,6 +190,31 @@ describe('Delta Prime', () => {
     assert.equal(ride.trip.status, 'completed');
     assert.ok(ride.trip.stops.every((s) => s.status === 'dropped'));
     assert.ok(!JSON.stringify(ride.trip.stops).includes('@'), 'co-rider emails never shared');
+  });
+
+  test('boarding PINs: a wrong PIN is refused; a rider who never boards is a no-show (20% fee)', async () => {
+    const a = await member();
+    const b = await member();
+    const tripId = (await book(a, ITPL, 8)).body.trip.id;
+    await book(b, ITPL_GATE, 8, tripId);
+    const pro = await createUser(db, { role: 'driver', vehicle: 'Lexus ES' });
+    await db.query(`update public.drivers set tier='premium' where id=$1`, [pro.driverId]);
+    await placeDriver(db, pro.driverId, { lat: 12.935, lng: 77.63 });
+    await prime.tick();
+    const act = (body) => call('POST', `/api/prime/driver/trips/${tripId}/action`, pro, body);
+    await act({ action: 'arrive' });
+    const mine = (await call('GET', '/api/prime/ride', a)).body;
+    const wrong = mine.booking.board_pin === '0000' ? '1111' : '0000';
+    const bad = await act({ action: 'board', booking_id: mine.booking.id, pin: wrong });
+    assert.deepEqual([bad.status, bad.body.error.code], [422, 'RIDE_PIN_INCORRECT']);
+    assert.equal((await act({ action: 'start' })).body.error.code, 'PRIME_NO_RIDER_BOARDED', 'cannot leave with nobody checked in');
+
+    assert.equal((await act({ action: 'board', booking_id: mine.booking.id, pin: mine.booking.board_pin })).status, 200);
+    assert.equal((await act({ action: 'start' })).status, 200, 'leaves with the riders who checked in');
+    const { rows } = await db.query('select user_id, status, cancellation_fee from public.prime_bookings where trip_id=$1', [tripId]);
+    const absent = rows.find((r) => r.user_id === b.id);
+    assert.deepEqual([absent.status, Number(absent.cancellation_fee)], ['cancelled', 42], 'no-show pays 20% of the ₹211 seat');
+    assert.equal(rows.find((r) => r.user_id === a.id).status, 'onboard');
   });
 
   test('cancelling: allowed before the car arrives; the last cancellation cancels the empty trip', async () => {

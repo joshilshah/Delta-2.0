@@ -7,6 +7,7 @@ import { api } from '../services/api.js';
 import { useCountdown, useLive, useNow } from '../hooks/useLive.js';
 import { inr } from '../lib/format.js';
 import { cancelledLine, confirmCancellation } from '../lib/cancellation.js';
+import PinCard from './PinCard.jsx';
 import { Alert, Avatar, Plate, SkeletonCard, Spinner, StatusBadge } from './ui.jsx';
 import { ContactCard, FareTicket, Route, Timeline, TripStats } from './RideParts.jsx';
 import CanvasLayout, { useSheetOffset } from './CanvasLayout.jsx';
@@ -136,6 +137,7 @@ export function RideSheet({ ride, onChanged, onRetry }) {
           <p className="text-sm font-semibold">Your driver is waiting at the pickup point. We’ve sent you a message too.</p>
         </div>
       )}
+      {status === 'accepted' && <PinCard pin={ride.start_pin} />}
       <AlertBanner alerts={alerts.data} onReview={() => setSafety(true)} />
       <EtaPill ride={ride} />
       {error && <Alert>{error}</Alert>}

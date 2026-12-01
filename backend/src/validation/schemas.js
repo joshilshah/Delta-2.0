@@ -101,10 +101,16 @@ export const primeSearchSchema = z.object({
   departure_at: z.string().datetime({ offset: true }),
 }).strict();
 export const primeBookSchema = primeSearchSchema.extend({ trip_id: z.string().uuid().nullish() }).strict();
+const pin = z.string().regex(/^\d{4}$/, 'The PIN is 4 digits');
+// Starting a regular ride: the rider's 4-digit PIN.
+export const startRideSchema = z.object({ pin: pin.optional() }).strict();
 export const primeDriverActionSchema = z.object({
-  action: z.enum(['arrive', 'start', 'drop', 'complete']),
+  action: z.enum(['arrive', 'board', 'start', 'drop', 'complete']),
   booking_id: z.string().uuid().optional(),
-}).strict().refine((v) => v.action !== 'drop' || v.booking_id, { message: 'Choose who you dropped off' });
+  pin: pin.optional(),
+}).strict()
+  .refine((v) => !['drop', 'board'].includes(v.action) || v.booking_id, { message: 'Choose the rider' })
+  .refine((v) => v.action !== 'board' || v.pin, { message: 'Enter the rider’s 4-digit PIN' });
 export const primeReviewSchema = z.object({
   decision: z.enum(['approve', 'reject']),
   note: z.string().trim().max(300).optional(),

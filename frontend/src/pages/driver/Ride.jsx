@@ -12,7 +12,8 @@ import { celebrate } from '../../lib/celebrate.js';
 import CanvasLayout, { useSheetOffset } from '../../components/CanvasLayout.jsx';
 import MapView from '../../components/MapView.jsx';
 import SlideToConfirm from '../../components/SlideToConfirm.jsx';
-import { Alert, SkeletonCard, StatusBadge } from '../../components/ui.jsx';
+import { Alert, SkeletonCard, Spinner, StatusBadge } from '../../components/ui.jsx';
+import CodeInput from '../../components/CodeInput.jsx';
 import { ContactCard, FareTicket, Route, Timeline } from '../../components/RideParts.jsx';
 
 const firstName = (n = '') => n.replace(/\(.*?\)/g, '').trim().split(/\s+/)[0];
@@ -41,6 +42,7 @@ export default function DriverRide() {
   const [busy, setBusy] = useState(null);
   const [actionError, setActionError] = useState(null);
   const [skipArrive, setSkipArrive] = useState(false);
+  const [pin, setPin] = useState(''); // the rider's 4-digit start PIN
 
   async function run(name, fn, confirmText) {
     if (confirmText && !window.confirm(confirmText)) return;
@@ -104,7 +106,15 @@ export default function DriverRide() {
         )}
 
         {can('arrive') && !skipArrive && <SlideToConfirm key="arrive" label="Slide when you’ve arrived" tone="volt" busy={busy === 'arrive'} onConfirm={() => run('arrive', api.markArrived)} />}
-        {can('start') && (ride.arrived_at || skipArrive) && <SlideToConfirm key="start" label="Slide to start trip" tone="accent" busy={busy === 'start'} onConfirm={() => run('start', api.startRide)} />}
+        {can('start') && (ride.arrived_at || skipArrive) && (ride.start_pin_required
+          ? (
+            // Start with the rider's PIN: proves the right person got into the right car.
+            <form className="space-y-3 rounded-3xl bg-surface-2 p-4 ring-1 ring-line" onSubmit={(e) => { e.preventDefault(); run('start', (rid) => api.startRide(rid, pin)); }}>
+              <CodeInput id="ride-pin" length={4} value={pin} onChange={setPin} label="Ask the rider for their 4-digit PIN" />
+              <button className="btn-primary btn-lg w-full" disabled={pin.length !== 4 || busy === 'start'}>{busy === 'start' && <Spinner />} Start trip</button>
+            </form>
+          )
+          : <SlideToConfirm key="start" label="Slide to start trip" tone="accent" busy={busy === 'start'} onConfirm={() => run('start', api.startRide)} />)}
         {can('complete') && <SlideToConfirm key="complete" label="Slide to complete trip" tone="volt" busy={busy === 'complete'} onConfirm={() => run('complete', api.completeRide)} />}
         {finished && <Link to="/driver/dashboard" className="btn-volt btn-lg w-full">Back to the cockpit</Link>}
 

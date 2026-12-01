@@ -2,12 +2,14 @@ import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import AuthFrame from '../components/AuthFrame.jsx';
 import GoogleButton, { OrDivider } from '../components/GoogleButton.jsx';
+import EmailCodeStep from '../components/EmailCodeStep.jsx';
 import { Alert, PasswordInput, Spinner } from '../components/ui.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { continueLabel, isSafeNext, rememberNext, signupTo } from '../lib/intent.js';
 
 export default function Login() {
-  const { signIn, configured } = useAuth();
+  const { signIn, resendSignupCode, configured } = useAuth();
+  const [verifying, setVerifying] = useState(null);
   const [params] = useSearchParams();
   const next = isSafeNext(params.get('next')) ? params.get('next') : null;
   rememberNext(next); // after signing in (email or Google), continue there instead of the home screen
@@ -22,8 +24,17 @@ export default function Login() {
     setBusy(true);
     setError(null);
     const { error: err } = await signIn(form.email.trim(), form.password);
-    if (err) { setError(err.message); setBusy(false); }
+    if (err) {
+      setBusy(false);
+      // Signed up but never entered the emailed code: send a fresh one and finish verification here.
+      if (/email not confirmed/i.test(err.message)) { await resendSignupCode(form.email.trim()); setVerifying(form.email.trim()); return; }
+      setError(err.message);
+    }
     // On success the auth listener loads the account and PublicOnly redirects to the right dashboard.
+  }
+
+  if (verifying) {
+    return <AuthFrame><EmailCodeStep email={verifying} onBack={() => setVerifying(null)} /></AuthFrame>;
   }
 
   return (

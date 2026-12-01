@@ -24,6 +24,7 @@ Everything you need to run Delta on your own machine.
    | 7 | `supabase/migrations/20250101000007_ist_times.sql` | Show times in IST: dashboard sessions and the `ride_log` report |
    | 8 | `supabase/migrations/20250101000008_prime.sql` | Delta Prime: premium driver tier, pickup hubs, memberships, shared trips and seats |
    | 9 | `supabase/migrations/20250101000009_cancellation_fee.sql` | Cancellation fee on late cancellations (rides and Prime seats) |
+   | 10 | `supabase/migrations/20250101000010_ride_pins.sql` | Ride PINs: the driver enters the rider's 4-digit PIN to start; Prime riders board with their own PIN |
 
    **Shortcut for a brand-new project:** `supabase/setup_all.sql` contains all of the files above in order, so you can paste and run that one file instead. (It's generated from `supabase/migrations/`; edit those, not it.)
 
@@ -32,6 +33,15 @@ Everything you need to run Delta on your own machine.
 3. **Email sign-in:** *Authentication → Sign In / Providers → Email*. For a demo, turn **off** "Confirm email" so new accounts can log in immediately.
 4. **Keys:** *Project Settings → API Keys*. Copy the **Project URL**, the **publishable** key (`sb_publishable_…`) and the **secret** key (`sb_secret_…`).
    The secret key goes **only** in `backend/.env`.
+
+### Sign-up verification code (email)
+
+New email sign-ups enter a 6-digit code we email them before they can use the app. Supabase sends the code; turn it on once:
+1. Supabase → *Authentication* → *Sign In / Providers* → *Email*: switch **Confirm email** on.
+2. Supabase → *Authentication* → *Emails* → *Confirm signup*: put the code in the template, e.g. `<p>Your Delta code is <strong>{{ .Token }}</strong></p>` (keep or remove the link).
+3. Recommended before a live demo: *Authentication* → *Emails* → *SMTP Settings* → your own email provider. Supabase's built-in email only sends a few messages per hour, so several sign-ups in a row would stop getting codes.
+
+With **Confirm email** off, sign-up works exactly as before (no code step). Google sign-in never needs a code.
 
 ### Admin access
 

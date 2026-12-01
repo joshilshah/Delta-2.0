@@ -238,6 +238,19 @@ export function createSupabaseStore(db) {
     expireStaleOffers: () => rpc('expire_stale_offers', {}),
     markUnmatched: (rideId) => rpc('mark_ride_unmatched', { p_ride_id: rideId }),
     startRide: (rideId, driverId) => rpc('start_ride', { p_ride_id: rideId, p_driver_id: driverId }),
+    /** The ride's 4-digit start PIN, or null on a database without migration 10 (no PIN step then). */
+    async ridePin(rideId) {
+      try { return await rpc('ride_pin', { p_ride_id: rideId }); } catch (err) { if (err.code === 'MIGRATION_REQUIRED') return null; throw err; }
+    },
+    /** Start with the rider's PIN: { ride } or { error }. Without migration 10, starts as before (no PIN). */
+    async startRideWithPin(rideId, driverId, pin) {
+      try {
+        return await rpc('start_ride_with_pin', { p_ride_id: rideId, p_driver_id: driverId, p_pin: pin ?? null });
+      } catch (err) {
+        if (err.code === 'MIGRATION_REQUIRED') return { ride: await rpc('start_ride', { p_ride_id: rideId, p_driver_id: driverId }) };
+        throw err;
+      }
+    },
     completeRide: (rideId, driverId) => rpc('complete_ride', { p_ride_id: rideId, p_driver_id: driverId }),
     async cancelRide(rideId, role, actorId, fee = 0) {
       const args = { p_ride_id: rideId, p_actor_role: role, p_actor_id: actorId };

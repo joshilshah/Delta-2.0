@@ -19,6 +19,9 @@ const routeService = {
   },
 };
 
+/** The ride's start PIN, as the rider would read it out (tests read it from the database). */
+const pinOf = async (rideId) => (await db.query('select public.ride_pin($1) as p', [rideId])).rows[0].p;
+
 async function call(method, path, user, body) {
   const res = await fetch(base + path, {
     method,
@@ -116,7 +119,7 @@ describe('HTTP API', () => {
     const r1 = (await call('POST', '/api/rides', p1, bookBody('activity-key-0001'))).body.ride.id;
     const [o1] = (await call('GET', '/api/drivers/offers', d1)).body.offers;
     await call('POST', `/api/offers/${o1.id}/accept`, d1);
-    await call('POST', `/api/rides/${r1}/start`, d1);
+    await call('POST', `/api/rides/${r1}/start`, d1, { pin: await pinOf(r1) });
     await call('POST', `/api/rides/${r1}/complete`, d1);
     await new Promise((r) => setTimeout(r, 15));
     // Trip 2: cancelled by the passenger while searching.
@@ -260,7 +263,7 @@ describe('HTTP API', () => {
     const rideId = (await call('POST', '/api/rides', p1, bookBody())).body.ride.id;
     const [offer] = (await call('GET', '/api/drivers/offers', d1)).body.offers;
     await call('POST', `/api/offers/${offer.id}/accept`, d1);
-    assert.equal((await call('POST', `/api/rides/${rideId}/start`, d1)).body.ride.status, 'in_progress');
+    assert.equal((await call('POST', `/api/rides/${rideId}/start`, d1, { pin: await pinOf(rideId) })).body.ride.status, 'in_progress');
     assert.equal((await call('POST', `/api/rides/${rideId}/cancel`, p1)).status, 409); // not once in progress
     assert.equal((await call('GET', '/api/me', d1)).body.active_ride_id, rideId);       // refresh recovery
     const done = await call('POST', `/api/rides/${rideId}/complete`, d1);
@@ -268,7 +271,7 @@ describe('HTTP API', () => {
     assert.equal(done.body.ride.passenger.phone, null);
     assert.equal((await call('GET', `/api/rides/${rideId}`, p1)).body.ride.driver.phone, null);
     assert.equal((await call('GET', `/api/rides/${rideId}`, p1)).body.ride.driver.location, null); // no tracking after the trip
-    assert.equal((await call('POST', `/api/rides/${rideId}/start`, d1)).status, 409);   // never back to active
+    assert.equal((await call('POST', `/api/rides/${rideId}/start`, d1, { pin: await pinOf(rideId) })).status, 409);   // never back to active
     assert.equal((await call('GET', '/api/me', d1)).body.active_ride_id, null);
     // passenger may book again
     assert.equal((await call('POST', '/api/rides', p1, bookBody('booking-key-0009'))).status, 201);

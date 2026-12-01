@@ -11,6 +11,9 @@ const verifyToken = async (token) => ({ id: token });
 const routeService = { async getRoute() { return { distanceKm: 8, durationMinutes: 20, source: 'test' }; } };
 let db, server, base, support, tracking, p1, p2, d1, d2;
 
+/** The ride's start PIN, as the rider would read it out (tests read it from the database). */
+const pinOf = async (rideId) => (await db.query('select public.ride_pin($1) as p', [rideId])).rows[0].p;
+
 async function call(method, path, user, body) {
   const res = await fetch(base + path, {
     method,
@@ -67,7 +70,7 @@ describe('Phase 2', () => {
     assert.match(system[0].body, /Swift/);
     assert.equal((await call('GET', `/api/rides/${id}`, p1)).body.ride.arrived_at, arrived.body.ride.arrived_at);
 
-    await call('POST', `/api/rides/${id}/start`, d1);
+    await call('POST', `/api/rides/${id}/start`, d1, { pin: await pinOf(id) });
     assert.equal((await call('POST', `/api/rides/${id}/arrived`, d1)).status, 409); // too late
   });
 
@@ -85,7 +88,7 @@ describe('Phase 2', () => {
     assert.deepEqual(forDriver.body.messages.map((m) => [m.sender_role, m.mine]), [['passenger', false], ['driver', true]]);
     assert.equal(forDriver.body.can_send, true);
 
-    await call('POST', `/api/rides/${id}/start`, d1);
+    await call('POST', `/api/rides/${id}/start`, d1, { pin: await pinOf(id) });
     await call('POST', `/api/rides/${id}/complete`, d1);
     const closed = await call('GET', `/api/rides/${id}/messages`, p1);
     assert.equal(closed.body.can_send, false);
@@ -121,7 +124,7 @@ describe('Phase 2', () => {
     assert.equal(path.body.points.length, 1);
     assert.equal((await call('GET', `/api/rides/${id}/path`, p2)).status, 404);
 
-    await call('POST', `/api/rides/${id}/start`, d1);
+    await call('POST', `/api/rides/${id}/start`, d1, { pin: await pinOf(id) });
     // 5 km north of the pickup -> destination line: a deviation alert, raised once.
     await post(northKm(5), PICKUP.longitude);
     await post(northKm(5.2), PICKUP.longitude);

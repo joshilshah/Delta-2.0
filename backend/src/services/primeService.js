@@ -355,7 +355,8 @@ export function createPrimeService({ store, fareService, demoService, prime = {}
       stops: stops.map((b, i) => {
         const p = people.get(b.user_id);
         const base = { order: i + 1, booking_id: b.id, status: b.status, dropoff: { label: b.dropoff_label, latitude: b.dropoff_latitude, longitude: b.dropoff_longitude }, dropped_at: b.dropped_at };
-        if (isDriver) return { ...base, rider: { name: p?.profile?.full_name, phone: ['confirmed', 'boarding', 'in_progress'].includes(trip.status) ? p?.profile?.phone : null } };
+        // The chauffeur learns only that a PIN is needed, never the PIN itself.
+        if (isDriver) return { ...base, pin_required: b.board_pin != null, rider: { name: p?.profile?.full_name, phone: ['confirmed', 'boarding', 'in_progress'].includes(trip.status) ? p?.profile?.phone : null } };
         return { ...base, mine: b.user_id === viewer.id, rider: coRider(p?.member, p?.profile, b) };
       }),
     };
@@ -367,7 +368,12 @@ export function createPrimeService({ store, fareService, demoService, prime = {}
       const trip = await store.getPrimeTrip(b.trip_id);
       const recent = trip.status !== 'completed' || now() - ms(trip.completed_at) < 30 * 60_000;
       if (trip.status !== 'cancelled' && recent) {
-        return { booking: { id: b.id, status: b.status, seat_price: Number(b.seat_price), dropoff_label: b.dropoff_label }, trip: await tripView(trip, user) };
+        // The boarding PIN goes to this rider only, while they still have to board.
+        const showPin = b.status === 'booked' && ['confirmed', 'boarding'].includes(trip.status);
+        return {
+          booking: { id: b.id, status: b.status, seat_price: Number(b.seat_price), dropoff_label: b.dropoff_label, board_pin: showPin ? (b.board_pin ?? null) : null },
+          trip: await tripView(trip, user),
+        };
       }
     }
     return { booking: null, trip: null };
@@ -394,22 +400,54 @@ export function createPrimeService({ store, fareService, demoService, prime = {}
     const [trip] = await store.listPrimeTrips({ driver_id: user.driver.id, status: { in: LIVE_TRIP } }, { limit: 1 });
     return { trip: trip ? await tripView(trip, user) : null };
   }
-  async function driverAction(user, tripId, action, bookingId) {
+  async function driverAction(user, tripId, action, bookingId, pin) {
     requirePremium(user.driver);
     const trip = await store.getPrimeTrip(tripId);
     if (!trip || trip.driver_id !== user.driver.id) throw new AppError(404, 'PRIME_TRIP_NOT_FOUND', 'That Prime ride no longer exists.');
-    await advanceTrip(trip, action, bookingId);
+    if (action === 'board') await boardWithPin(trip, bookingId, pin);
+    else await advanceTrip(trip, action, bookingId, { byChauffeur: true });
     return { trip: await tripView(await store.getPrimeTrip(tripId), user) };
   }
 
+  /** At the hub: the chauffeur checks a rider in with the 4-digit PIN from that rider's app. */
+  async function boardWithPin(trip, bookingId, pin) {
+    if (trip.status !== 'boarding') throw new AppError(409, 'INVALID_TRANSITION', 'Riders board once you’ve arrived at the hub.');
+    const [b] = await store.listPrimeBookings({ id: bookingId, trip_id: trip.id }, { limit: 1 });
+    if (!b) throw new AppError(404, 'PRIME_BOOKING_NOT_FOUND', 'That rider isn’t on this ride.');
+    if (b.status === 'onboard') return; // already checked in
+    if (b.status !== 'booked') throw new AppError(409, 'INVALID_TRANSITION', 'That rider can’t board now.');
+    if (b.board_pin == null) { await store.updatePrimeBookings({ id: b.id, status: 'booked' }, { status: 'onboard' }); return; } // no PINs yet (migration 10)
+    if ((b.board_pin_attempts ?? 0) >= 10) throw new AppError(429, 'RIDE_PIN_LOCKED', 'Too many wrong PINs for this rider. Contact support.');
+    if (pin !== b.board_pin) {
+      await store.updatePrimeBookings({ id: b.id }, { board_pin_attempts: (b.board_pin_attempts ?? 0) + 1 });
+      throw new AppError(422, 'RIDE_PIN_INCORRECT', 'That PIN doesn’t match. Ask the rider to read the PIN shown in their app.');
+    }
+    await store.updatePrimeBookings({ id: b.id, status: 'booked' }, { status: 'onboard' });
+  }
+
   /** The one place trip steps happen (real drivers and autopilot both use it). Conditional updates make it race-safe. */
-  async function advanceTrip(trip, action, bookingId) {
+  async function advanceTrip(trip, action, bookingId, { byChauffeur = false } = {}) {
     const at = new Date(now()).toISOString();
     const bad = () => { throw new AppError(409, 'INVALID_TRANSITION', 'That step isn’t possible right now.'); };
     if (action === 'arrive') {
       if (!(await store.updatePrimeTrip(trip.id, { status: 'confirmed' }, { status: 'boarding', boarded_at: at }))) bad();
     } else if (action === 'start') {
+      const seats = await store.listPrimeBookings({ trip_id: trip.id, status: { in: ACTIVE_BOOKING } });
+      const pinsInUse = seats.some((b) => b.board_pin != null);
+      if (byChauffeur && pinsInUse) {
+        // A chauffeur leaves with the riders they checked in by PIN; anyone who didn't show is a no-show (car was there).
+        if (!seats.some((b) => b.status === 'onboard')) {
+          throw new AppError(409, 'PRIME_NO_RIDER_BOARDED', 'Check in at least one rider with their PIN before starting.');
+        }
+        if (trip.status !== 'boarding') bad();
+        for (const b of seats.filter((x) => x.status === 'booked')) {
+          const { fee } = cancellationQuote({ price: b.seat_price, arrived: true, drivenKm: 0 }, cancellation);
+          await store.updatePrimeBookings({ id: b.id, status: 'booked' }, { status: 'cancelled', cancelled_at: at, cancellation_fee: fee })
+            .catch(() => store.updatePrimeBookings({ id: b.id, status: 'booked' }, { status: 'cancelled', cancelled_at: at }));
+        }
+      }
       if (!(await store.updatePrimeTrip(trip.id, { status: 'boarding' }, { status: 'in_progress', started_at: at }))) bad();
+      // Demo autopilot (and databases without PINs): everyone still waiting boards now.
       await store.updatePrimeBookings({ trip_id: trip.id, status: 'booked' }, { status: 'onboard' });
     } else if (action === 'drop') {
       if (trip.status !== 'in_progress') bad();

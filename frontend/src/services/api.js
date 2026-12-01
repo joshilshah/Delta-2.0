@@ -53,7 +53,7 @@ export const api = {
   activeRide: () => request('GET', '/rides/active'),
   cancelRide: (id) => request('POST', `/rides/${id}/cancel`),
   cancellationQuote: (id) => request('GET', `/rides/${id}/cancellation`),
-  startRide: (id) => request('POST', `/rides/${id}/start`),
+  startRide: (id, pin) => request('POST', `/rides/${id}/start`, pin ? { pin } : undefined),
   completeRide: (id) => request('POST', `/rides/${id}/complete`),
   setAvailability: (is_online) => request('PATCH', '/drivers/availability', { is_online }),
   updateLocation: (latitude, longitude) => request('POST', '/drivers/location', { latitude, longitude }),
@@ -98,7 +98,7 @@ export const api = {
     ride: () => request('GET', '/prime/ride'),
     history: () => request('GET', '/prime/history'),
     driverTrip: () => request('GET', '/prime/driver/trip'),
-    driverAction: (tripId, action, bookingId) => request('POST', `/prime/driver/trips/${tripId}/action`, { action, ...(bookingId ? { booking_id: bookingId } : {}) }),
+    driverAction: (tripId, action, bookingId, pin) => request('POST', `/prime/driver/trips/${tripId}/action`, { action, ...(bookingId ? { booking_id: bookingId } : {}), ...(pin ? { pin } : {}) }),
   },
 
   // Admin (only works for accounts in app_admins)

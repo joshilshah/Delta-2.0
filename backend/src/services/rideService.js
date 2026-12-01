@@ -35,7 +35,13 @@ export function createRideService({ store, fareService, dispatchService, minTrip
         offer_seconds_left: offer ? Math.max(0, Math.ceil((new Date(offer.expires_at) - Date.now()) / 1000)) : null,
       };
     }
-    return buildRideView({ ride, parties, viewerRole, matching });
+    // Start PIN, once a driver is on the way: the rider sees the digits, the driver only learns a PIN is needed.
+    let startPin = null;
+    if (ride.status === 'accepted') startPin = await store.ridePin(ride.id).catch(() => null);
+    return {
+      ...buildRideView({ ride, parties, viewerRole, matching }),
+      ...(viewerRole === 'passenger' ? { start_pin: startPin } : { start_pin_required: Boolean(startPin) }),
+    };
   }
 
   /** Resolve the viewer's relationship to a ride, or hide its existence (404). */
@@ -124,10 +130,17 @@ export function createRideService({ store, fareService, dispatchService, minTrip
       return viewFor(await store.getRide(ride.id), role);
     },
 
-    async startRide(user, rideId) {
+    /** Start the trip with the rider's 4-digit PIN (proves the right rider got into the right car). */
+    async startRide(user, rideId, pin) {
       const { ride } = await loadForParticipant(rideId, user);
       if (user.role !== 'driver') throw new AppError(403, 'FORBIDDEN', 'Only the assigned driver can start a ride.');
-      await store.startRide(ride.id, user.driver.id);
+      const result = await store.startRideWithPin(ride.id, user.driver.id, pin);
+      const PIN_ERRORS = {
+        RIDE_PIN_REQUIRED: [422, 'Ask the rider for their 4-digit PIN and enter it to start the trip.'],
+        RIDE_PIN_INCORRECT: [422, 'That PIN doesn’t match. Ask the rider to read the PIN shown in their app.'],
+        RIDE_PIN_LOCKED: [429, 'Too many wrong PINs for this ride. Contact support or cancel the ride.'],
+      };
+      if (result?.error) throw new AppError(PIN_ERRORS[result.error]?.[0] ?? 409, result.error, PIN_ERRORS[result.error]?.[1] ?? 'Could not start the trip.');
       return viewFor(await store.getRide(ride.id), 'driver');
     },
 

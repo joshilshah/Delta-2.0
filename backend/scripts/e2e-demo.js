@@ -69,7 +69,10 @@ const msgs = (await call(P, 'GET', `/rides/${id}/messages`)).messages;
 const sys = msgs.find((m) => m.sender_role === 'system');
 ok(sys, `automated message to passenger: "${sys?.body}"`);
 
-await call(D, 'POST', `/rides/${id}/start`);
+// The rider reads out their PIN; the driver enters it to start (no PIN on databases without migration 10).
+const pin = (await call(P, 'GET', `/rides/${id}`)).ride.start_pin;
+ok(pin === null || /^\d{4}$/.test(pin), pin ? 'passenger sees a 4-digit ride PIN' : 'no ride PIN yet (migration 10 not run)');
+await call(D, 'POST', `/rides/${id}/start`, pin ? { pin } : undefined);
 await call(D, 'POST', `/rides/${id}/complete`);
 const { data: done } = await admin.from('ride_log').select('status, arrived_at_ist, completed_at_ist, messages').eq('ride_id', id).single();
 ok(done.status === 'completed' && done.arrived_at_ist && Number(done.messages) === 3,

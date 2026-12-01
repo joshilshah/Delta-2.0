@@ -147,6 +147,8 @@ export function createPgStore(db) {
     expireStaleOffers: () => q('select * from public.expire_stale_offers()'),
     markUnmatched: (rid) => fn('public.mark_ride_unmatched($1)', [rid]),
     startRide: (rid, did) => fn('public.start_ride($1,$2)', [rid, did]),
+    ridePin: (rid) => fn('public.ride_pin($1)', [rid]),
+    startRideWithPin: (rid, did, pin) => fn('public.start_ride_with_pin($1,$2,$3)', [rid, did, pin ?? null]),
     completeRide: (rid, did) => fn('public.complete_ride($1,$2)', [rid, did]),
     cancelRide: (rid, role, actor, fee = 0) => fn('public.cancel_ride($1,$2,$3,$4)', [rid, role, actor, fee]),
     async listStalledRideIds(olderThanSeconds) {

@@ -10,6 +10,7 @@ import { Alert, Avatar, Plate, SkeletonCard, Spinner } from '../../components/ui
 import { celebrate } from '../../lib/celebrate.js';
 import { inr } from '../../lib/format.js';
 import { confirmCancellation } from '../../lib/cancellation.js';
+import PinCard from '../../components/PinCard.jsx';
 import { useLive } from '../../hooks/useLive.js';
 import { api } from '../../services/api.js';
 
@@ -279,6 +280,9 @@ function LiveTrip({ ride, onChanged }) {
             approach={['confirmed', 'boarding'].includes(trip.status)} pickupLabel={trip.hub.name} />
         </div>
       </div>
+
+      {/* Boarding PIN: the chauffeur checks each rider in with their own PIN at the hub. */}
+      <PinCard pin={booking.board_pin} who="chauffeur" note={trip.status === 'boarding' ? 'Your car is here. Tell your chauffeur this PIN as you get in.' : undefined} />
 
       {trip.driver ? (
         <div className="card flex items-center gap-4">

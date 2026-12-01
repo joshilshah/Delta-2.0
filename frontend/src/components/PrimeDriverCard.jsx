@@ -17,12 +17,17 @@ export default function PrimeDriverCard() {
   const { toast } = useToast();
   const { data, error, refresh, setData } = useLive(() => api.prime.driverTrip().then((r) => r.trip), { intervalMs: 2000 });
   const [busy, setBusy] = useState(null);
+  const [pins, setPins] = useState({}); // booking_id -> the PIN the rider reads out at the hub
   const trip = data;
+  const usesPins = Boolean(trip?.stops?.some((s) => s.pin_required));
+  const checkedIn = trip?.stops?.filter((s) => s.status === 'onboard').length ?? 0;
+  const waiting = trip?.stops?.filter((s) => s.status === 'booked') ?? [];
 
-  async function act(action, bookingId) {
+  async function act(action, bookingId, pin) {
     setBusy(bookingId ?? action);
     try {
-      const r = await api.prime.driverAction(trip.id, action, bookingId);
+      const r = await api.prime.driverAction(trip.id, action, bookingId, pin);
+      if (action === 'board') toast({ tone: 'success', title: 'Rider checked in' });
       setData(r.trip.status === 'completed' ? null : r.trip);
       if (r.trip.status === 'completed') toast({ tone: 'success', title: 'Prime trip complete', body: 'Everyone has been dropped off.' });
     } catch (e) { toast({ tone: 'warn', title: 'Couldn’t update the trip', body: e.message }); refresh(); } finally { setBusy(null); }
@@ -53,6 +58,18 @@ export default function PrimeDriverCard() {
                   </button>
                 )}
                 {s.status === 'dropped' && <span className="text-xs text-white/60">Dropped</span>}
+                {trip.status === 'boarding' && s.status === 'onboard' && <span className="rounded-full bg-[#D7FF3C]/15 px-2.5 py-1 text-xs font-semibold text-[#D7FF3C]">Checked in</span>}
+                {trip.status === 'boarding' && s.status === 'booked' && s.pin_required && (
+                  // Check this rider in with the 4-digit PIN from their app.
+                  <form className="flex shrink-0 items-center gap-1.5" onSubmit={(e) => { e.preventDefault(); act('board', s.booking_id, pins[s.booking_id]); }}>
+                    <input value={pins[s.booking_id] ?? ''} onChange={(e) => setPins({ ...pins, [s.booking_id]: e.target.value.replace(/\D/g, '').slice(0, 4) })}
+                      inputMode="numeric" autoComplete="one-time-code" maxLength={4} placeholder="PIN" aria-label={`${s.rider.name}’s 4-digit PIN`}
+                      className="mono w-[4.5rem] rounded-full bg-white/10 px-3 py-1.5 text-center text-sm tracking-[0.25em] text-white ring-1 ring-white/20 placeholder:tracking-normal placeholder:text-white/40 focus:outline-none focus:ring-[#D7FF3C]" />
+                    <button className="rounded-full bg-[#f2d58a] px-3 py-1.5 text-xs font-semibold text-ink disabled:opacity-45" disabled={Boolean(busy) || (pins[s.booking_id] ?? '').length !== 4}>
+                      {busy === s.booking_id ? <Spinner /> : 'Check in'}
+                    </button>
+                  </form>
+                )}
               </li>
             ))}
           </ol>
@@ -61,7 +78,15 @@ export default function PrimeDriverCard() {
               <a className="btn-outline !bg-white/10 !text-white !ring-white/20 flex-1" target="_blank" rel="noreferrer" href={nav(trip.hub)}><Navigation className="h-4 w-4" aria-hidden />Navigate to hub</a>
               <button className="btn-volt flex-1" disabled={Boolean(busy)} onClick={() => act('arrive')}>{busy === 'arrive' && <Spinner />}I’ve arrived</button>
             </>}
-            {trip.status === 'boarding' && <button className="btn-volt w-full" disabled={Boolean(busy)} onClick={() => act('start')}>{busy === 'start' && <Spinner />}Everyone’s aboard · start</button>}
+            {trip.status === 'boarding' && (usesPins ? (
+              <button className="btn-volt w-full" disabled={Boolean(busy) || checkedIn === 0}
+                onClick={() => {
+                  if (waiting.length && !window.confirm(`${waiting.map((s) => s.rider.name).join(', ')} ${waiting.length > 1 ? 'haven’t' : 'hasn’t'} checked in. Start without them? They’ll be marked as a no-show.`)) return;
+                  act('start');
+                }}>
+                {busy === 'start' && <Spinner />}{checkedIn === 0 ? 'Check in riders with their PIN' : `Start with ${checkedIn} rider${checkedIn > 1 ? 's' : ''}`}
+              </button>
+            ) : <button className="btn-volt w-full" disabled={Boolean(busy)} onClick={() => act('start')}>{busy === 'start' && <Spinner />}Everyone’s aboard · start</button>)}
             {trip.status === 'in_progress' && (() => {
               const next = trip.stops.find((s) => s.status === 'onboard');
               return next ? <a className="btn-outline !bg-white/10 !text-white !ring-white/20 w-full" target="_blank" rel="noreferrer" href={nav(next.dropoff)}><Navigation className="h-4 w-4" aria-hidden />Navigate to {shortPlace(next.dropoff.label)}</a> : null;

@@ -2,7 +2,7 @@ import {
   adminAutopilotSchema, adminRespondSchema, adminRideActionSchema, alertActionSchema, availabilitySchema, contactSchema, contactUpdateSchema, createRideSchema, estimateSchema,
   historyQuerySchema, idParamSchema, locationUpdateSchema, messageSchema, onboardingSchema, parse, primeApplySchema,
   primeBookSchema, primeDriverActionSchema, primeReviewSchema, primeSearchSchema, profileUpdateSchema,
-  savedPlaceSchema, savedPlaceUpdateSchema, ticketReplySchema, ticketSchema,
+  savedPlaceSchema, savedPlaceUpdateSchema, startRideSchema, ticketReplySchema, ticketSchema,
 } from '../validation/schemas.js';
 import { AppError } from '../errors.js';
 
@@ -26,8 +26,8 @@ export function createControllers({
     async primeHistory(req, res) { res.json(await primeService.history(req.user)); },
     async primeDriverTrip(req, res) { res.json(await primeService.driverTrip(req.user)); },
     async primeDriverAction(req, res) {
-      const { action, booking_id } = parse(primeDriverActionSchema, req.body);
-      res.json(await primeService.driverAction(req.user, id(req), action, booking_id));
+      const { action, booking_id, pin } = parse(primeDriverActionSchema, req.body);
+      res.json(await primeService.driverAction(req.user, id(req), action, booking_id, pin));
     },
     async adminPrimeMembers(req, res) { res.json(await primeService.adminMembers(String(req.query.status ?? 'pending'))); },
     async adminPrimeReview(req, res) {
@@ -167,7 +167,8 @@ export function createControllers({
       res.json({ cancellation: await rideService.cancellationQuote(req.user, id(req)) });
     },
     async startRide(req, res) {
-      res.json({ ride: await rideService.startRide(req.user, id(req)) });
+      const { pin } = parse(startRideSchema, req.body ?? {});
+      res.json({ ride: await rideService.startRide(req.user, id(req), pin) });
     },
     async completeRide(req, res) {
       res.json({ ride: await rideService.completeRide(req.user, id(req)) });
