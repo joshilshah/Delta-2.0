@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowRight, Crown, Pause, Play } from 'lucide-react';
+import { ArrowRight, Car, Crown, Pause, Play } from 'lucide-react';
 import LiveMap from '../components/LiveMap.jsx';
 import SlideToConfirm from '../components/SlideToConfirm.jsx';
 import { useMediaQuery } from '../components/CanvasLayout.jsx';
@@ -231,7 +231,11 @@ export default function Landing() {
   const home = me ? (me.profile.needs_onboarding ? '/onboarding' : `/${me.user.role}/dashboard`) : null;
   // Apply for Prime: riders go straight to Prime; everyone else signs up as a rider first.
   // Signed-out visitors keep their intent: sign up, then land straight on Prime (not the generic home screen).
-  const primeTo = me?.user?.role === 'passenger' && !me.profile.needs_onboarding ? '/passenger/prime' : signupTo('/passenger/prime');
+  const role = me && !me.profile.needs_onboarding ? me.user.role : null;
+  const isDriver = role === 'driver';
+  // Signed-in drivers get driver actions everywhere on this page, never "Book a ride" or a rider sign-up.
+  const primeTo = isDriver ? '/driver/dashboard' : role === 'passenger' ? '/passenger/prime' : signupTo('/passenger/prime');
+  const rideTo = role === 'passenger' ? '/passenger/book' : home ?? '/signup?role=passenger';
   const place = PLACES[idx];
   const pick = (i) => { setIdx(i); setPlaying(false); };
 
@@ -262,8 +266,17 @@ export default function Landing() {
 
               {/* The hero's calls to action sit right under the pitch: one primary, one secondary. */}
               <div className="mt-8 flex flex-wrap gap-3">
-                <Link to={primeTo} className="btn-volt btn-lg"><Crown className="h-4 w-4" aria-hidden /> Apply for Delta Prime</Link>
-                <Link to={home ?? '/signup?role=passenger'} className="btn-outline btn-lg">Book a ride <ArrowRight className="h-4 w-4" aria-hidden /></Link>
+                {isDriver ? (
+                  <>
+                    <Link to="/driver/dashboard" className="btn-volt btn-lg"><Car className="h-4 w-4" aria-hidden /> Open driver dashboard</Link>
+                    <Link to="/driver/earnings" className="btn-outline btn-lg">Your earnings <ArrowRight className="h-4 w-4" aria-hidden /></Link>
+                  </>
+                ) : (
+                  <>
+                    <Link to={primeTo} className="btn-volt btn-lg"><Crown className="h-4 w-4" aria-hidden /> Apply for Delta Prime</Link>
+                    <Link to={rideTo} className="btn-outline btn-lg">Book a ride <ArrowRight className="h-4 w-4" aria-hidden /></Link>
+                  </>
+                )}
               </div>
 
               {/* Try a destination: drives the map and the ticket. Hidden on phones, where it crowds the hero. */}
@@ -321,7 +334,7 @@ export default function Landing() {
       </div>
 
       {/* Delta Prime: the headline feature */}
-      <PrimeShowcase pricing={pricing} ctaTo={primeTo} />
+      <PrimeShowcase pricing={pricing} ctaTo={primeTo} ctaLabel={isDriver ? 'Drive Prime trips' : 'Apply for Delta Prime'} />
 
       {/* How it works */}
       <section id="how-it-works" className="wrap scroll-mt-6 py-24">
@@ -352,8 +365,17 @@ export default function Landing() {
             <p className="mt-4 max-w-md text-fg-soft">Go online when you want, see the fare and the pickup distance before you accept, and watch your week add up in Earnings. Drive a premium car? Join the <b className="text-white">Prime fleet</b>: one commute, up to three seats paid. Demo drivers are unverified.</p>
           </Reveal>
           <Reveal delay={150} className="w-full max-w-md md:justify-self-end">
-            <SlideToConfirm label="Slide to start driving" onConfirm={() => navigate('/signup?role=driver')} />
-            <p className="mt-3 text-center text-xs text-muted">Takes you to driver sign-up</p>
+            {isDriver ? (
+              <>
+                <SlideToConfirm label="Slide to open your dashboard" onConfirm={() => navigate('/driver/dashboard')} />
+                <p className="mt-3 text-center text-xs text-muted">Go online and start taking rides</p>
+              </>
+            ) : (
+              <>
+                <SlideToConfirm label="Slide to start driving" onConfirm={() => navigate(role ? home : '/signup?role=driver')} />
+                <p className="mt-3 text-center text-xs text-muted">{role ? 'You’re signed in as a rider. Sign out to register as a driver.' : 'Takes you to driver sign-up'}</p>
+              </>
+            )}
           </Reveal>
         </div>
       </section>

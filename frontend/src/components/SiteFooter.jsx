@@ -28,10 +28,30 @@ const COLUMNS = [
   ]],
 ];
 
+// A signed-in driver gets driver links: no "Book a ride", no driver sign-up.
+const DRIVER_COLUMNS = [
+  ['Drive', [
+    ['Driver dashboard', '/driver/dashboard'],
+    ['Ride requests', '/driver/requests'],
+    ['Earnings', '/driver/earnings'],
+    ['Delta Prime fleet', '/#prime', true],
+  ]],
+  ['About Delta', [
+    ['How it works', '/#how-it-works', true],
+    ['Fares & pricing', '/#pricing', true],
+  ]],
+  COLUMNS[2],
+  ['Safety & help', [
+    ['Support centre', '/driver/support'],
+    ['Safety on every ride', '/story#safety', true],
+  ]],
+];
+
 /** Site-wide footer for the public pages (landing, story). */
 export default function SiteFooter() {
   const { me } = useAuth();
   const home = me && !me.profile.needs_onboarding ? `/${me.user.role}/dashboard` : null;
+  const columns = me?.user?.role === 'driver' ? DRIVER_COLUMNS : COLUMNS;
 
   return (
     <footer className="theme-night border-t border-white/10 bg-canvas text-fg">
@@ -62,7 +82,7 @@ export default function SiteFooter() {
             <Phone className="h-4 w-4" aria-hidden /> Emergency? Call 112
           </a>
         </div>
-        {COLUMNS.map(([title, links]) => (
+        {columns.map(([title, links]) => (
           <nav key={title} aria-label={title}>
             <p className="text-sm font-semibold text-white">{title}</p>
             <ul className="mt-4 space-y-2.5">

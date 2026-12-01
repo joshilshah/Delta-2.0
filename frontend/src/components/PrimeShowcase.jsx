@@ -80,7 +80,7 @@ function PriceCompare({ pricing }) {
 }
 
 /** Landing-page section for Delta Prime: premium shared commutes for leaders. */
-export default function PrimeShowcase({ pricing, ctaTo }) {
+export default function PrimeShowcase({ pricing, ctaTo, ctaLabel = 'Apply for Delta Prime' }) {
   const values = [
     [Clock3, 'Time back', 'No driving, no parking, no surprises. Your usual departure, planned the night before or ten minutes out.'],
     [Users, 'Like-minded co-riders', 'At most two other verified leaders, matched by route, time, industry and interests.'],
@@ -102,7 +102,7 @@ export default function PrimeShowcase({ pricing, ctaTo }) {
             <h2 className="mt-5 text-4xl font-semibold leading-[1.05] sm:text-6xl">Your commute, shared with <span className="serif text-[#f2d58a]">people like you.</span></h2>
             <p className="mt-5 max-w-xl text-lg text-white/70">A premium car from your residence to the office, shared with at most two verified leaders going your way. You get the time and the company; the city gets fewer cars.</p>
             <div className="mt-8 flex flex-wrap gap-3">
-              <Link to={ctaTo} className="btn-volt btn-lg">Apply for Delta Prime <ArrowRight className="h-4 w-4" aria-hidden /></Link>
+              <Link to={ctaTo} className="btn-volt btn-lg">{ctaLabel} <ArrowRight className="h-4 w-4" aria-hidden /></Link>
               <a href="#prime-how" className="btn-lg inline-flex items-center rounded-full px-6 font-semibold text-white/80 ring-1 ring-white/20 hover:bg-white/10">How it works</a>
             </div>
           </div>
