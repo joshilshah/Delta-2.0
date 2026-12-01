@@ -33,9 +33,11 @@ export default function PublicHeader() {
     return () => { document.removeEventListener('mousedown', close); window.removeEventListener('keydown', esc); };
   }, [open]);
 
+  // Secondary on purpose: each page's hero carries the one filled (primary) call to action.
+  const secondary = 'inline-flex items-center whitespace-nowrap rounded-full px-4 py-2.5 text-sm font-semibold text-white ring-1 ring-white/30 transition hover:bg-white/10 sm:px-5';
   const primary = home
-    ? <Link to={home} className="btn-volt whitespace-nowrap !px-4 sm:!px-5">Open Delta</Link>
-    : <Link to="/signup" className="btn-volt whitespace-nowrap !px-4 sm:!px-5">Get started</Link>;
+    ? <Link to={home} className={secondary}>Open Delta</Link>
+    : <Link to="/signup?role=passenger" className={secondary}>Get started</Link>;
   const item = 'whitespace-nowrap rounded-full px-3.5 py-2 text-sm font-medium text-white/75 transition hover:bg-white/10 hover:text-white';
 
   return (

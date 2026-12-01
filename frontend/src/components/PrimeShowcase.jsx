@@ -101,7 +101,7 @@ export default function PrimeShowcase({ pricing, ctaTo }) {
             <h2 className="mt-5 text-4xl font-semibold leading-[1.05] sm:text-6xl">Your commute, shared with <span className="serif text-[#f2d58a]">people like you.</span></h2>
             <p className="mt-5 max-w-xl text-lg text-white/70">A premium car from your residence to the office, shared with at most two verified leaders going your way. You get the time and the company; the city gets fewer cars.</p>
             <div className="mt-8 flex flex-wrap gap-3">
-              <Link to={ctaTo} className="btn-lg inline-flex items-center gap-2 rounded-full bg-[#f2d58a] px-6 font-semibold text-ink transition hover:brightness-95">Apply for Delta Prime <ArrowRight className="h-4 w-4" aria-hidden /></Link>
+              <Link to={ctaTo} className="btn-volt btn-lg">Apply for Delta Prime <ArrowRight className="h-4 w-4" aria-hidden /></Link>
               <a href="#prime-how" className="btn-lg inline-flex items-center rounded-full px-6 font-semibold text-white/80 ring-1 ring-white/20 hover:bg-white/10">How it works</a>
             </div>
           </div>

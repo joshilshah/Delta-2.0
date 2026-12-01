@@ -176,7 +176,7 @@ export default function PassengerBook() {
 
         {/* Phones: pinned above the tab bar only once the trip can be booked, so it never covers the form while filling it in. */}
         <div className={`${ready ? 'sticky bottom-20 z-10 -mx-5 bg-gradient-to-t from-surface via-surface to-transparent px-5 pb-4 pt-8' : ''} lg:sticky lg:bottom-0 lg:z-10 lg:-mx-6 lg:-mb-6 lg:bg-gradient-to-t lg:from-surface lg:via-surface lg:to-transparent lg:px-6 lg:pb-6 lg:pt-6`}>
-          <button className="btn-accent btn-lg w-full justify-between !pl-6" disabled={!ready || submitting} onClick={findDriver}>
+          <button className="btn-primary btn-lg w-full justify-between !pl-6" disabled={!ready || submitting} onClick={findDriver}>
             <span className="flex items-center gap-2">{submitting ? <Spinner /> : <Search className="h-5 w-5" aria-hidden />} {submitting ? 'Finding your driver…' : 'Find driver'}</span>
             {fare && <span className="num rounded-full bg-white/15 px-3 py-1 text-sm">{inr(fare.estimated_fare)}</span>}
           </button>

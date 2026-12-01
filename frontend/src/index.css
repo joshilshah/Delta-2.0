@@ -121,11 +121,17 @@
     @apply inline-flex select-none items-center justify-center gap-2 rounded-full px-5 py-3 text-sm font-semibold transition
       active:scale-[0.97] disabled:pointer-events-none disabled:opacity-45;
   }
-  .btn-primary { background: var(--c-fg); color: var(--c-bg); }
-  .btn-primary:hover { opacity: 0.88; }
+  /*
+   * CTA hierarchy (one look per level, everywhere):
+   *  1. Primary   .btn-primary / .btn-volt (same style): the ONE next step on a screen. Ink on light, volt on dark.
+   *  2. Secondary .btn-outline: a real alternative (Book a ride vs Apply for Prime, Home, Join another ride).
+   *  3. Tertiary  .btn-ghost or an underlined text link: navigation and low-stakes extras.
+   *  Destructive  .btn-danger: outlined red, always last and visually apart (Cancel ride, Cancel my seat).
+   *  .btn-accent (blue) is for small communication icons (call), never a screen's main action.
+   */
+  .btn-primary, .btn-volt { background: var(--c-cta-bg); color: var(--c-cta-fg); }
+  .btn-primary:hover, .btn-volt:hover { filter: brightness(0.92); }
   .btn-accent { @apply bg-accent text-white shadow-[0_10px_30px_-10px_rgba(47,91,255,0.75)] hover:bg-accent-dark; }
-  .btn-volt { background: var(--c-cta-bg); color: var(--c-cta-fg); }
-  .btn-volt:hover { filter: brightness(0.95); }
   /* A "moment" surface (active trip, trip fare, today's earnings): ink on light, volt on dark.
      Re-points the semantic colours so anything inside stays readable. */
   .cta-surface {

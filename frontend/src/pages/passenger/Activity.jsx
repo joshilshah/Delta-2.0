@@ -103,7 +103,7 @@ export default function PassengerActivity() {
           {items.length >= 30 && <p className="-mt-5 text-xs text-muted">Totals cover the trips loaded below.</p>}
 
           {finished.length === 0 ? (
-            <EmptyState icon={Clock3} title="No trips yet" action={<Link to="/passenger/book" className="btn-accent">Book your first ride</Link>}>
+            <EmptyState icon={Clock3} title="No trips yet" action={<Link to="/passenger/book" className="btn-primary">Book your first ride</Link>}>
               Your trips will appear here, ready to book again in one tap.
             </EmptyState>
           ) : (

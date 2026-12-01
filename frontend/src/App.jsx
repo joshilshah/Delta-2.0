@@ -3,6 +3,7 @@ import { Navigate, Route, Routes } from 'react-router-dom';
 import { ProtectedRoute } from './components/Layout.jsx';
 import { FullPageSpinner } from './components/ui.jsx';
 import { useAuth } from './context/AuthContext.jsx';
+import { homeFor } from './lib/intent.js';
 
 // Each page loads on demand, so the first screen arrives faster.
 const Landing = lazy(() => import('./pages/Landing.jsx'));
@@ -27,7 +28,8 @@ const Admin = lazy(() => import('./pages/Admin.jsx'));
 function PublicOnly({ children }) {
   const { me } = useAuth();
   if (!me) return children;
-  return <Navigate to={me.profile.needs_onboarding ? '/onboarding' : `/${me.user.role}/dashboard`} replace />;
+  // Signed in: continue to where they were heading (e.g. Delta Prime), else their home screen.
+  return <Navigate to={homeFor(me)} replace />;
 }
 
 export default function App() {

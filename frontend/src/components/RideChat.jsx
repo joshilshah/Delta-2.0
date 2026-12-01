@@ -20,7 +20,7 @@ export function ContactActions({ person, role }) {
       <a href={tel ? `tel:${tel}` : undefined} aria-disabled={!tel} className={`btn-outline !px-3 ${tel ? '' : 'pointer-events-none opacity-45'}`} aria-label={`Call ${label}`}>
         <Phone className="h-4 w-4" aria-hidden /> Call
       </a>
-      <button className="btn-primary relative !px-3" onClick={chat.openChat} disabled={!chat.rideId} aria-label={`Message ${label}${chat.unread ? `, ${chat.unread} unread` : ''}`}>
+      <button className="btn-outline relative !px-3" onClick={chat.openChat} disabled={!chat.rideId} aria-label={`Message ${label}${chat.unread ? `, ${chat.unread} unread` : ''}`}>
         <MessageCircle className="h-4 w-4" aria-hidden /> Chat
         {chat.unread > 0 && <span className="absolute -right-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full bg-danger px-1 text-[11px] font-bold text-white">{chat.unread}</span>}
       </button>

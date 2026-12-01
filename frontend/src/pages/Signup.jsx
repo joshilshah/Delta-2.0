@@ -5,10 +5,14 @@ import GoogleButton, { OrDivider } from '../components/GoogleButton.jsx';
 import RolePicker from '../components/RolePicker.jsx';
 import { Alert, PasswordInput, Spinner } from '../components/ui.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
+import { continueLabel, isSafeNext, loginTo, rememberNext } from '../lib/intent.js';
 
 export default function Signup() {
   const { signUp, configured } = useAuth();
   const [params] = useSearchParams();
+  const next = isSafeNext(params.get('next')) ? params.get('next') : null;
+  rememberNext(next); // e.g. "Apply for Delta Prime" → sign up → straight to Prime
+  const where = continueLabel(next);
   const [form, setForm] = useState({
     role: params.get('role') === 'driver' ? 'driver' : 'passenger',
     full_name: '', email: '', password: '', phone: '', vehicle_model: '', vehicle_registration: '',
@@ -47,10 +51,10 @@ export default function Signup() {
   return (
     <AuthFrame title="Ride it, or" accent="drive it." sub="One account, one role. Passengers book and track trips; drivers go online and accept requests nearby.">
       <form onSubmit={submit} className="space-y-5">
-        <div><h1 className="text-[40px] font-semibold leading-tight">Join <span className="serif text-accent">Delta</span></h1><p className="mt-2 text-sm text-muted">Your role is fixed once the account is created.</p></div>
+        <div><h1 className="text-[40px] font-semibold leading-tight">Join <span className="serif text-accent">Delta</span></h1><p className="mt-2 text-sm text-muted">{where ? `Create your account, then continue to ${where}.` : 'Your role is fixed once the account is created.'}</p></div>
         {!configured && <Alert tone="warn">Supabase is not configured. See the README.</Alert>}
         {error && <Alert>{error}</Alert>}
-        {notice && <Alert tone="success">{notice} <Link to="/login" className="font-semibold underline">Log in</Link></Alert>}
+        {notice && <Alert tone="success">{notice} <Link to={loginTo(next)} className="font-semibold underline">Log in</Link></Alert>}
 
         <RolePicker value={form.role} onChange={(role) => setForm({ ...form, role })} />
 
@@ -73,7 +77,7 @@ export default function Signup() {
         )}
 
         <button className="btn-primary btn-lg w-full" disabled={busy || !configured}>{busy && <Spinner />} Create account</button>
-        <p className="text-sm text-muted">Already registered? <Link to="/login" className="font-semibold text-fg underline underline-offset-4">Log in</Link></p>
+        <p className="text-sm text-muted">Already registered? <Link to={loginTo(next)} className="font-semibold text-fg underline underline-offset-4">Log in</Link></p>
       </form>
     </AuthFrame>
   );

@@ -12,6 +12,7 @@ import PrimeShowcase from '../components/PrimeShowcase.jsx';
 import { useScrollToHash } from '../hooks/useScrollToHash.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { getPublicPricing } from '../services/api.js';
+import { signupTo } from '../lib/intent.js';
 
 const FROM = { name: 'MG Road', latitude: 12.9756, longitude: 77.6068 };
 // Real Bengaluru destinations for the hero tour.
@@ -221,7 +222,8 @@ export default function Landing() {
   }, [idx, playing]);
   const home = me ? (me.profile.needs_onboarding ? '/onboarding' : `/${me.user.role}/dashboard`) : null;
   // Apply for Prime: riders go straight to Prime; everyone else signs up as a rider first.
-  const primeTo = me?.user?.role === 'passenger' && !me.profile.needs_onboarding ? '/passenger/prime' : '/signup?role=passenger';
+  // Signed-out visitors keep their intent: sign up, then land straight on Prime (not the generic home screen).
+  const primeTo = me?.user?.role === 'passenger' && !me.profile.needs_onboarding ? '/passenger/prime' : signupTo('/passenger/prime');
   const place = PLACES[idx];
   const pick = (i) => { setIdx(i); setPlaying(false); };
 
@@ -250,6 +252,12 @@ export default function Landing() {
                 <b className="text-white">Delta Prime</b> puts up to three verified leaders in one premium car from home to the office, matched by route, time and interests, for about the price of a regular cab. Everyday rides too, with itemised fares and live tracking.
               </p>
 
+              {/* The hero's calls to action sit right under the pitch: one primary, one secondary. */}
+              <div className="mt-8 flex flex-wrap gap-3">
+                <Link to={primeTo} className="btn-volt btn-lg"><Crown className="h-4 w-4" aria-hidden /> Apply for Delta Prime</Link>
+                <Link to={home ?? '/signup?role=passenger'} className="btn-outline btn-lg">Book a ride <ArrowRight className="h-4 w-4" aria-hidden /></Link>
+              </div>
+
               {/* Try a destination: drives the map and the ticket. Hidden on phones, where it crowds the hero. */}
               <div className="mt-8 hidden sm:block">
                 <div className="mb-3 flex items-center gap-3 text-xs text-muted">
@@ -261,17 +269,12 @@ export default function Landing() {
                 <div className="flex flex-wrap gap-2">
                   {PLACES.map((p, i) => (
                     <button key={p.name} onClick={() => pick(i)}
-                      className={`relative overflow-hidden rounded-full px-4 py-2 text-sm font-medium ring-1 transition ${i === idx ? 'bg-volt text-ink ring-volt' : 'bg-white/5 text-fg-soft ring-line hover:text-fg'}`}>
+                      className={`relative overflow-hidden rounded-full px-4 py-2 text-sm font-medium ring-1 transition ${i === idx ? 'bg-white text-ink ring-white' : 'bg-white/5 text-fg-soft ring-line hover:text-fg'}`}>
                       {i === idx && playing && <span key={idx} className="absolute inset-0 origin-left bg-black/15" style={{ animation: `growx ${TOUR_MS}ms linear both` }} />}
                       <span className="relative">{p.name}</span>
                     </button>
                   ))}
                 </div>
-              </div>
-
-              <div className="mt-9 flex flex-wrap gap-3">
-                <Link to={primeTo} className="btn-volt btn-lg"><Crown className="h-4 w-4" aria-hidden /> Apply for Delta Prime</Link>
-                <Link to={home ?? '/signup?role=passenger'} className="btn-outline btn-lg">Book a ride <ArrowRight className="h-4 w-4" aria-hidden /></Link>
               </div>
 
               {/* Quick facts: the promise in numbers */}

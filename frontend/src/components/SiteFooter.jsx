@@ -44,7 +44,7 @@ export default function SiteFooter() {
               Every journey creates a <span className="serif text-volt">connection.</span>
             </p>
           </div>
-          <Link to={home ?? '/signup'} className="btn-volt btn-lg shrink-0">
+          <Link to={home ?? '/signup?role=passenger'} className="btn-volt btn-lg shrink-0">
             {home ? 'Open Delta' : 'Take your first ride'} <ArrowRight className="h-4 w-4" aria-hidden />
           </Link>
         </div>

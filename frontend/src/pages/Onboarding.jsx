@@ -5,6 +5,7 @@ import RolePicker from '../components/RolePicker.jsx';
 import { Alert, FullPageSpinner, Spinner } from '../components/ui.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { api } from '../services/api.js';
+import { homeFor } from '../lib/intent.js';
 
 const savedRole = () => { try { return localStorage.getItem('delta.onboard.role') === 'driver' ? 'driver' : 'passenger'; } catch { return 'passenger'; } };
 
@@ -18,7 +19,7 @@ export default function Onboarding() {
 
   if (loading) return <FullPageSpinner />;
   if (!session) return <Navigate to="/login" replace />;
-  if (me && !me.profile.needs_onboarding) return <Navigate to={`/${me.user.role}/dashboard`} replace />;
+  if (me && !me.profile.needs_onboarding) return <Navigate to={homeFor(me)} replace />;
   if (!me) return <FullPageSpinner />;
 
   const isDriver = form.role === 'driver';

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   ArrowRight, BadgeCheck, Car, Check, Clock3, Crown, Leaf, MapPin, Phone, ShieldCheck, Sparkles, Users, X,
 } from 'lucide-react';
@@ -119,11 +119,13 @@ const departureOptions = () => {
   return slots.slice(0, 5);
 };
 
-function MatchCard({ m, seatPrice, busy, onJoin }) {
+/** One matched ride. Only the best match (`best`) gets the filled button, so the recommended choice is obvious. */
+function MatchCard({ m, seatPrice, busy, onJoin, best = false }) {
   return (
-    <li className="rounded-3xl bg-surface p-4 ring-1 ring-line">
+    <li className={`rounded-3xl bg-surface p-4 ${best ? 'ring-2 ring-fg' : 'ring-1 ring-line'}`}>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
+          {best && <p className="mb-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-accent">Best match</p>}
           <p className="text-lg font-semibold">Leaves {time(m.departure_at)}</p>
           <p className="text-xs text-muted">{m.seats_left} of {m.seats_total} seats left · {m.detour_km ? `+${m.detour_km} km detour` : 'no detour'}</p>
         </div>
@@ -140,7 +142,7 @@ function MatchCard({ m, seatPrice, busy, onJoin }) {
       <ul className="mt-3 space-y-1 text-xs text-fg-soft">
         {m.reasons.map((r) => <li key={r} className="flex items-center gap-1.5"><Check className="h-3.5 w-3.5 text-success" aria-hidden />{r}</li>)}
       </ul>
-      <button className="btn-primary mt-4 w-full" disabled={busy} onClick={onJoin}>{busy ? <Spinner /> : <>Join this ride · {inr(seatPrice)}</>}</button>
+      <button className={`${best ? 'btn-primary' : 'btn-outline'} mt-4 w-full`} disabled={busy} onClick={onJoin}>{busy ? <Spinner /> : <>Join this ride · {inr(seatPrice)}</>}</button>
     </li>
   );
 }
@@ -152,13 +154,18 @@ function Planner({ hubs, member, onBooked }) {
   const [slots] = useState(departureOptions); // computed once per visit
   const [when, setWhen] = useState(slots[0].iso);
   const [result, setResult] = useState(null);
+  const resultsRef = useRef(null);
   const [busy, setBusy] = useState(null);
   const [error, setError] = useState(null);
   const hub = hubs.find((h) => h.id === hubId);
 
   async function find() {
     setBusy('search'); setError(null); setResult(null);
-    try { setResult(await api.prime.search({ hub_id: hubId, destination: dest, departure_at: when })); } catch (e) { setError(e.message); } finally { setBusy(null); }
+    try {
+      setResult(await api.prime.search({ hub_id: hubId, destination: dest, departure_at: when }));
+      // The next step is in the results: bring them into view (on phones they start below the fold).
+      setTimeout(() => resultsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
+    } catch (e) { setError(e.message); } finally { setBusy(null); }
   }
   async function book(tripId) {
     setBusy(tripId ?? 'new'); setError(null);
@@ -197,12 +204,13 @@ function Planner({ hubs, member, onBooked }) {
             ))}
           </div>
         </div>
-        <button className="btn-primary btn-lg w-full" disabled={!dest || Boolean(busy)} onClick={find}>{busy === 'search' ? <Spinner /> : <Users className="h-5 w-5" aria-hidden />} Find co-riders</button>
+        {/* Primary until there are results; then the results hold the next step and this becomes "Search again". */}
+        <button className={`${result ? 'btn-outline' : 'btn-primary'} btn-lg w-full`} disabled={!dest || Boolean(busy)} onClick={find}>{busy === 'search' ? <Spinner /> : <Users className="h-5 w-5" aria-hidden />} {result ? 'Search again' : 'Find co-riders'}</button>
         {error && <Alert>{error}</Alert>}
       </div>
 
       {result && (
-        <div className="animate-rise space-y-4">
+        <div ref={resultsRef} className="animate-rise scroll-mt-24 space-y-4">
           <div className="rounded-3xl bg-ink p-5 text-white">
             <p className="text-xs uppercase tracking-widest text-white/60">Your Prime seat</p>
             <div className="mt-1 flex flex-wrap items-end justify-between gap-3">
@@ -216,9 +224,9 @@ function Planner({ hubs, member, onBooked }) {
           </div>
           <h3 className="text-lg font-semibold">{result.matches.length ? `${result.matches.length} Prime ride${result.matches.length > 1 ? 's' : ''} going your way` : 'No rides going your way yet'}</h3>
           {result.matches.length > 0 && (
-            <ul className="space-y-3">{result.matches.map((m) => <MatchCard key={m.trip_id} m={m} seatPrice={result.quote.seat_price} busy={busy === m.trip_id} onJoin={() => book(m.trip_id)} />)}</ul>
+            <ul className="space-y-3">{result.matches.map((m, i) => <MatchCard key={m.trip_id} m={m} best={i === 0} seatPrice={result.quote.seat_price} busy={busy === m.trip_id} onJoin={() => book(m.trip_id)} />)}</ul>
           )}
-          <button className="btn-outline btn-lg w-full" disabled={Boolean(busy)} onClick={() => book(null)}>
+          <button className={`${result.matches.length ? 'btn-outline' : 'btn-primary'} btn-lg w-full`} disabled={Boolean(busy)} onClick={() => book(null)}>
             {busy === 'new' ? <Spinner /> : <Crown className="h-4 w-4" aria-hidden />} Start a new Prime ride at {time(when)}
           </button>
           <p className="text-center text-xs text-muted">Others heading your way can join your ride until the car arrives.</p>

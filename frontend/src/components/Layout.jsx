@@ -8,6 +8,7 @@ import { LiveProvider, useLiveData } from '../context/LiveContext.jsx';
 import { Alert, Avatar, FullPageSpinner } from './ui.jsx';
 import { OfferTakeover } from './OfferCard.jsx';
 import { STATUS_LABEL } from '../lib/format.js';
+import { clearNext, loginTo } from '../lib/intent.js';
 
 const MARK_MASK = 'url(/brand/delta-mark.png) center / contain no-repeat';
 const MARK_STYLE = { mask: MARK_MASK, WebkitMask: MARK_MASK };
@@ -212,11 +213,14 @@ export function Page({ children, className = '' }) {
 export function ProtectedRoute({ role }) {
   const { session, me, loading, error, configured, refresh } = useAuth();
   const location = useLocation();
+  // Signed in and inside the app: the sign-in redirect has done its job, so forget the remembered destination.
+  const arrived = Boolean(me && !me.profile.needs_onboarding && me.user.role === role);
+  useEffect(() => { if (arrived) clearNext(); }, [arrived]);
   if (!configured) {
     return <div className="mx-auto max-w-lg p-6"><Alert tone="warn">Supabase is not configured. Add the frontend environment variables (see README).</Alert></div>;
   }
   if (loading) return <FullPageSpinner />;
-  if (!session) return <Navigate to="/login" replace state={{ from: location.pathname }} />;
+  if (!session) return <Navigate to={loginTo(location.pathname)} replace />; // come back here after logging in
   if (!me) {
     return (
       <div className="mx-auto max-w-lg space-y-4 p-6">
